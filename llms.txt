@@ -9,7 +9,10 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 ## Step-by-step guides
 
 - [Guides](https://bogie-go.com/guides/): task-first walkthroughs, every command and output from a real run.
+- [Backend development for beginners](https://bogie-go.com/guides/backend-development-for-beginners.html): build your first web backend step by step: a tiny net/http server, a JSON endpoint, then a Postgres-backed API with Bogie.
+- [How to build a simple backend for your app](https://bogie-go.com/guides/build-a-backend-for-your-app.html): a to-do app backend, a JSON API on Postgres with tests, plus a web page served from public/ that uses it.
 - [Build a REST API with Go and Postgres](https://bogie-go.com/guides/go-rest-api-postgres.html): Go web development, step by step: create a JSON REST API on Postgres with full CRUD and tests. One command starts the app, and the plain Go code is yours.
+- [Automate file tasks with a small Go program](https://bogie-go.com/guides/automate-file-tasks-with-go.html): sort a folder by file type with standard-library Go, a dry run first, and a test.
 
 ## Compare
 

@@ -69,7 +69,12 @@ FLAT = [(slug, title, sec) for sec, items in NAV for slug, title in items]
 # The guides/ section: task-first walkthroughs, one page each, listed on
 # guides/index.html. Same anchors, highlighting and Markdown copy as docs, but
 # no sidebar and no prev/next. Add a new guide here and to guides/index.html.
-GUIDES = [("go-rest-api-postgres", "Build a REST API with Go and Postgres")]
+GUIDES = [
+    ("backend-development-for-beginners", "Backend development for beginners: build your first web backend"),
+    ("build-a-backend-for-your-app", "How to build a simple backend for your app"),
+    ("go-rest-api-postgres", "Build a REST API with Go and Postgres"),
+    ("automate-file-tasks-with-go", "Automate file tasks with a small Go program"),
+]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
 # compare/index.html. Same anchors, highlighting and Markdown copy as guides.

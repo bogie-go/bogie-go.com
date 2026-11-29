@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automate File Tasks with a Small Go Program (Beginner Guide)</title>
+<meta name="description" content="Sort a messy Downloads folder by file type with about 80 lines of Go: standard library only, a dry run before anything moves, and a test. Beginner friendly.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/automate-file-tasks-with-go.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Automate File Tasks with a Small Go Program (Beginner Guide)">
+<meta property="og:description" content="Sort a messy Downloads folder by file type with about 80 lines of Go: standard library only, a dry run before anything moves, and a test. Beginner friendly.">
+<meta property="og:url" content="https://bogie-go.com/guides/automate-file-tasks-with-go.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Automate File Tasks with a Small Go Program (Beginner Guide)">
+<meta name="twitter:description" content="Sort a messy Downloads folder by file type with about 80 lines of Go: standard library only, a dry run before anything moves, and a test. Beginner friendly.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Automate file tasks with a small Go program", "name": "Automate File Tasks with a Small Go Program (Beginner Guide)", "description": "Sort a messy Downloads folder by file type with about 80 lines of Go: standard library only, a dry run before anything moves, and a test. Beginner friendly.", "url": "https://bogie-go.com/guides/automate-file-tasks-with-go.html", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "automate file tasks, organize files by extension, sort downloads folder script, golang file automation, go os.ReadDir rename files", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/automate-file-tasks-with-go.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why use Go for file automation instead of a shell script?", "acceptedAnswer": {"@type": "Answer", "text": "A shell script is great for a one-liner. Go is easier to grow: it handles names with spaces safely, works the same on Windows, macOS and Linux, can be tested like this guide does, and builds into one program you can copy to another computer that does not have Go installed."}}, {"@type": "Question", "name": "Is it safe to run on my real Downloads folder?", "acceptedAnswer": {"@type": "Answer", "text": "The program only prints its plan unless you add -move, and it never overwrites a file that is already in the target folder. Still, try it on a test folder first, as this guide does, and read the plan before you add -move."}}, {"@type": "Question", "name": "Do I need any packages besides Go itself?", "acceptedAnswer": {"@type": "Answer", "text": "No. Everything here is in Go's standard library: os for files and folders, path/filepath for building paths, strings, flag for the -move option, and testing for the test."}}, {"@type": "Question", "name": "How do I undo it?", "acceptedAnswer": {"@type": "Answer", "text": "The program only moves files into subfolders of the same folder, so nothing is deleted. To undo, move the files back out of the subfolders, by hand or with a small program built the same way."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Automate file tasks with Go", "item": "https://bogie-go.com/guides/automate-file-tasks-with-go.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Guides</a></p>
+<h1>Automate file tasks with a small Go program</h1>
+<p>If you spend time every week renaming, sorting or cleaning up files, a small program can do it for you in a second. In this guide you write one in Go that sorts a messy folder, such as Downloads, into subfolders by type: images, documents, spreadsheets and so on. It is about 80 lines, uses only Go's standard library, prints its plan before it touches anything, and comes with a test.</p>
+
+<h2>What you need</h2>
+<p>Just Go, version 1.22 or newer. If you have not installed it yet, <a href="/go-with-ai/learn-to-code-with-ai/">Chapter 1 of the free Learn Go with AI book</a> walks through it, with an AI assistant to help. Every command and output on this page was captured from a real run with Go 1.27.3 on Linux; macOS is the same.</p>
+
+<h2>Step 1: Create the project</h2>
+<pre><code class="language-sh">mkdir tidy
+cd tidy
+go mod init tidy</code></pre>
+<pre><code>go: creating new go.mod: module tidy</code></pre>
+
+<h2>Step 2: Write the program</h2>
+<p>Create <code>main.go</code> with this in it:</p>
+<pre><code class="language-go">// tidy sorts the files in a folder into subfolders by type.
+// It only prints what it would do, unless you pass -move.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// folderFor picks a subfolder name from a file's extension.
+func folderFor(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic":
+		return "images"
+	case ".pdf", ".doc", ".docx", ".txt", ".md":
+		return "documents"
+	case ".csv", ".xls", ".xlsx":
+		return "spreadsheets"
+	case ".zip", ".tar", ".gz", ".7z":
+		return "archives"
+	case ".mp3", ".wav", ".m4a":
+		return "audio"
+	case ".mp4", ".mov", ".mkv":
+		return "videos"
+	default:
+		return "other"
+	}
+}
+
+func main() {
+	move := flag.Bool("move", false, "really move the files (without it, only print the plan)")
+	flag.Parse()
+	if flag.NArg() != 1 {
+		log.Fatal("usage: tidy [-move] FOLDER")
+	}
+	dir := flag.Arg(0)
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	count := 0
+	for _, e := range entries {
+		// Skip folders and hidden files such as .DS_Store.
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		sub := folderFor(e.Name())
+		from := filepath.Join(dir, e.Name())
+		to := filepath.Join(dir, sub, e.Name())
+
+		// Never overwrite a file that is already there.
+		if _, err := os.Stat(to); err == nil {
+			fmt.Printf("skip  %s (already in %s/)\n", e.Name(), sub)
+			continue
+		}
+
+		fmt.Printf("%s/  &lt;-  %s\n", sub, e.Name())
+		count++
+		if !*move {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			log.Fatal(err)
+		}
+		if err := os.Rename(from, to); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	if *move {
+		fmt.Printf("moved %d files\n", count)
+	} else {
+		fmt.Printf("%d files to move; run again with -move to do it\n", count)
+	}
+}</code></pre>
+<p>Read it from the top:</p>
+<ul>
+  <li><code>folderFor</code> looks at the end of a file name, the extension, and picks a folder. <code>strings.ToLower</code> means <code>photo.JPG</code> and <code>photo.jpg</code> go to the same place. Add your own extensions to the lists.</li>
+  <li><code>flag.Bool("move", ...)</code> adds a <code>-move</code> option. Without it, the program only prints what it would do. That "dry run" habit is the most useful safety rule in file automation.</li>
+  <li><code>os.ReadDir</code> lists the folder. Subfolders and hidden files are skipped.</li>
+  <li><code>os.Stat(to)</code> checks whether a file with the same name is already in the target folder, and if so the file is skipped instead of overwritten.</li>
+  <li><code>os.MkdirAll</code> creates the subfolder if it is missing, and <code>os.Rename</code> moves the file.</li>
+</ul>
+
+<h2>Step 3: Try it on a test folder</h2>
+<p>Never point a new program at real files first. Make a test folder with some empty files (on macOS or Linux):</p>
+<pre><code class="language-sh">mkdir demo
+touch demo/holiday.JPG demo/invoice.pdf demo/budget.xlsx demo/backup.zip demo/song.mp3 demo/notes demo/.DS_Store</code></pre>
+<p>Run the program without <code>-move</code> to see the plan:</p>
+<pre><code>$ go run . demo
+archives/  &lt;-  backup.zip
+spreadsheets/  &lt;-  budget.xlsx
+images/  &lt;-  holiday.JPG
+documents/  &lt;-  invoice.pdf
+other/  &lt;-  notes
+audio/  &lt;-  song.mp3
+6 files to move; run again with -move to do it</code></pre>
+<p>The plan looks right, and the hidden <code>.DS_Store</code> is left alone. Now do it for real:</p>
+<pre><code>$ go run . -move demo
+archives/  &lt;-  backup.zip
+spreadsheets/  &lt;-  budget.xlsx
+images/  &lt;-  holiday.JPG
+documents/  &lt;-  invoice.pdf
+other/  &lt;-  notes
+audio/  &lt;-  song.mp3
+moved 6 files
+
+$ ls demo
+archives  audio  documents  images  other  spreadsheets</code></pre>
+<p>Run it again and there is nothing left to do. If a new <code>invoice.pdf</code> lands in the folder while one is already in <code>documents/</code>, it is skipped, not overwritten:</p>
+<pre><code>$ touch demo/invoice.pdf
+$ go run . demo
+skip  invoice.pdf (already in documents/)
+0 files to move; run again with -move to do it</code></pre>
+
+<h2>Step 4: Add a test</h2>
+<p>A test checks the program's rules without touching any files. Create <code>main_test.go</code>:</p>
+<pre><code class="language-go">package main
+
+import "testing"
+
+func TestFolderFor(t *testing.T) {
+	cases := map[string]string{
+		"holiday.JPG":   "images",
+		"invoice.pdf":   "documents",
+		"budget.xlsx":   "spreadsheets",
+		"backup.tar.gz": "archives",
+		"notes":         "other",
+	}
+	for name, want := range cases {
+		if got := folderFor(name); got != want {
+			t.Errorf("folderFor(%q) = %q, want %q", name, got, want)
+		}
+	}
+}</code></pre>
+<p>Run it:</p>
+<pre><code>$ go test -v ./...
+=== RUN   TestFolderFor
+--- PASS: TestFolderFor (0.00s)
+PASS
+ok  	tidy	0.002s</code></pre>
+<p>When you add an extension to <code>folderFor</code>, add a line to the test too. <code>backup.tar.gz</code> shows why: its extension is <code>.gz</code>, which is in the archives list, and the test proves it. <a href="/go-with-ai/first-go-program-and-test/">Chapter 2 of Learn Go with AI</a> explains Go tests from scratch.</p>
+
+<h2>Step 5: Build it once, use it anywhere</h2>
+<p><code>go run</code> compiles every time. Build a program file once instead, and you can run it on any folder:</p>
+<pre><code class="language-sh">go build -o tidy .
+./tidy ~/Downloads</code></pre>
+<p>That prints the plan for your real Downloads folder; add <code>-move</code> when it looks right. On Windows, build with <code>go build -o tidy.exe .</code> and run <code>tidy.exe C:\Users\you\Downloads</code>. The program is a single file with nothing to install, so you can copy it to another computer.</p>
+
+<h2>More file tasks to automate</h2>
+<p>The same pattern, list the files, decide, print the plan, then act, covers most chores. Each of these needs only the standard library:</p>
+<ul>
+  <li><strong>Rename photos by date.</strong> <code>e.Info()</code> gives each file's modification time; <code>time.Format("2006-01-02")</code> turns it into a name prefix, and <code>os.Rename</code> applies it.</li>
+  <li><strong>Find the biggest files.</strong> <code>filepath.WalkDir</code> visits every file under a folder, including subfolders; collect sizes in a slice and sort it.</li>
+  <li><strong>Merge many CSV files into one.</strong> <code>encoding/csv</code> reads and writes rows; skip the header row after the first file.</li>
+  <li><strong>Clean out old files.</strong> Compare each file's time with <code>time.Now().AddDate(0, 0, -30)</code>, and keep the dry run.</li>
+</ul>
+<p>The Go you need for these is in the free <a href="/go-with-ai/">Learn Go with AI</a> book: <a href="/go-with-ai/go-slices-maps-loops/">slices, maps and loops</a> in Chapter 3, and <a href="/go-with-ai/go-structs-methods-errors/">structs and error handling</a> in Chapter 4.</p>
+<p>When a script like this grows into something other people use over the web, such as an upload page or an API, that is a backend. <a href="/guides/backend-development-for-beginners.html">Backend development for beginners</a> takes that step, and <a href="/docs/getting-started.html">Getting started</a> shows how Bogie sets one up.</p>
+
+<h2>FAQ</h2>
+<h3>Why use Go for file automation instead of a shell script?</h3>
+<p>A shell script is great for a one-liner. Go is easier to grow: it handles names with spaces safely, works the same on Windows, macOS and Linux, can be tested like this guide does, and builds into one program you can copy to another computer that does not have Go installed.</p>
+<h3>Is it safe to run on my real Downloads folder?</h3>
+<p>The program only prints its plan unless you add -move, and it never overwrites a file that is already in the target folder. Still, try it on a test folder first, as this guide does, and read the plan before you add -move.</p>
+<h3>Do I need any packages besides Go itself?</h3>
+<p>No. Everything here is in Go's standard library: os for files and folders, path/filepath for building paths, strings, flag for the -move option, and testing for the test.</p>
+<h3>How do I undo it?</h3>
+<p>The program only moves files into subfolders of the same folder, so nothing is deleted. To undo, move the files back out of the subfolders, by hand or with a small program built the same way.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A small, tested Go program that sorts a folder by file type, prints its plan before it moves anything, and never overwrites a file.</p>
+<p>Learn the Go behind it in the free <a href="/go-with-ai/">Learn Go with AI</a> book. Ready to build a backend? Try the <a href="/guides/go-rest-api-postgres.html">REST API guide</a> or the <a href="/book.html">Bogie book</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>

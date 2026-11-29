@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend Development for Beginners: Build Your First Web Backend</title>
+<meta name="description" content="New to backend development? Build your first web backend step by step: a tiny server, a JSON endpoint, then a database. Every command is from a real run.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/backend-development-for-beginners.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Backend Development for Beginners: Build Your First Web Backend">
+<meta property="og:description" content="New to backend development? Build your first web backend step by step: a tiny server, a JSON endpoint, then a database. Every command is from a real run.">
+<meta property="og:url" content="https://bogie-go.com/guides/backend-development-for-beginners.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Backend Development for Beginners: Build Your First Web Backend">
+<meta name="twitter:description" content="New to backend development? Build your first web backend step by step: a tiny server, a JSON endpoint, then a database. Every command is from a real run.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Backend development for beginners: build your first web backend", "name": "Backend Development for Beginners: Build Your First Web Backend", "description": "New to backend development? Build your first web backend step by step: a tiny server, a JSON endpoint, then a database. Every command is from a real run.", "url": "https://bogie-go.com/guides/backend-development-for-beginners.html", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "backend development for beginners, build your first backend, how to build a backend, web backend tutorial, go backend for beginners", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/backend-development-for-beginners.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which language should a beginner use for backend development?", "acceptedAnswer": {"@type": "Answer", "text": "Any mainstream one works: JavaScript (Node), Python, Go, Ruby, PHP or Java. Pick one and build something small with it. This guide uses Go because the language is small, the standard library already has a web server and JSON, and the compiler points out many mistakes before you run anything. The ideas carry over to every other language."}}, {"@type": "Question", "name": "Do I need to learn frontend before backend?", "acceptedAnswer": {"@type": "Answer", "text": "No. You can test a backend with curl or a browser, as this guide does, without writing any HTML. Knowing a little HTML and JavaScript helps later, when you want a page that uses your backend; How to build a simple backend for your app adds one."}}, {"@type": "Question", "name": "How long does it take to learn backend development?", "acceptedAnswer": {"@type": "Answer", "text": "You can run the first server on this page in a few minutes and have a database-backed API the same day. Getting comfortable, meaning you can design routes, model data, write tests and deploy on your own, usually takes a few months of building small projects. Building real things is faster than reading about them."}}, {"@type": "Question", "name": "Do I need a framework?", "acceptedAnswer": {"@type": "Answer", "text": "Not to start. Go's built-in net/http package is enough for the first server here, and the free Learn Go with AI book builds a whole JSON API with it. A tool like Bogie saves the repetitive setup once you add a database: migrations, queries, validation and tests. What it writes is plain Go you can read and change."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Backend development for beginners", "item": "https://bogie-go.com/guides/backend-development-for-beginners.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Guides</a></p>
+<h1>Backend development for beginners: build your first web backend</h1>
+<p>Backend development is building the part of an app that runs on a server: it receives requests, keeps the data, and answers. In this guide you build one, step by step, starting with a server in a single file and ending with a backend that saves data in a real database. You run every step yourself, and nothing needs a paid account.</p>
+
+<h2>What a backend does</h2>
+<p>When you tap "Save" in an app, the app sends a <strong>request</strong> over the internet, for example <code>POST /notes</code> with the note inside. The backend receives it, checks it, stores it in a <strong>database</strong>, and sends back a <strong>response</strong>, usually as JSON. Every backend, from a hobby project to a large website, is built from the same few pieces:</p>
+<ul>
+  <li><strong>Routes</strong>: which address does what, such as <code>GET /notes</code> to list notes.</li>
+  <li><strong>Handlers</strong>: the code that runs for a route.</li>
+  <li><strong>JSON</strong>: the text format most apps use to send data back and forth.</li>
+  <li><strong>A database</strong>: where the data lives, so it is still there tomorrow.</li>
+</ul>
+<p>You build each of these below, in that order.</p>
+
+<h2>What you need</h2>
+<p>Go 1.26 or newer for the whole guide, and Docker with Compose v2 for step 3, where it runs the database for you. If you have never installed Go, <a href="/go-with-ai/learn-to-code-with-ai/">Chapter 1 of the free Learn Go with AI book</a> walks through it. Every command and output on this page was captured from a real run with Go 1.27.3 and Bogie v1.0.1; your times and ids will differ.</p>
+
+<h2>Step 1: Your first server</h2>
+<p>Make a folder for the project and tell Go its name:</p>
+<pre><code class="language-sh">mkdir hello
+cd hello
+go mod init hello</code></pre>
+<pre><code>go: creating new go.mod: module hello</code></pre>
+<p>Create a file called <code>main.go</code> with this in it. It is the whole backend:</p>
+<pre><code class="language-go">package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+)
+
+func main() {
+	// A route: when someone asks for GET /hello, run this function.
+	http.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("Hello from your first backend!\n"))
+	})
+
+	// A JSON route: reads ?name= from the URL and answers with JSON.
+	http.HandleFunc("GET /greet", func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Query().Get("name")
+		if name == "" {
+			name = "friend"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"message": "Hello, " + name})
+	})
+
+	log.Println("listening on http://localhost:8080")
+	log.Fatal(http.ListenAndServe(":8080", nil))
+}</code></pre>
+<p>Start it:</p>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>2026/11/29 19:16:08 listening on http://localhost:8080</code></pre>
+<p>Leave it running, open a second terminal, and send it some requests. You can also open <code>http://localhost:8080/hello</code> in your browser.</p>
+<pre><code>$ curl localhost:8080/hello
+Hello from your first backend!
+
+$ curl localhost:8080/greet
+{"message":"Hello, friend"}
+
+$ curl "localhost:8080/greet?name=Ann"
+{"message":"Hello, Ann"}</code></pre>
+<p>That is a working backend. Press Ctrl+C in the first terminal to stop it.</p>
+
+<h2>Step 2: Understand routes, handlers and JSON</h2>
+<p>Look at the code again with the pieces from the start of this page in mind:</p>
+<ul>
+  <li><code>http.HandleFunc("GET /hello", ...)</code> is a <strong>route</strong>. It says: when a <code>GET</code> request for <code>/hello</code> arrives, run this function.</li>
+  <li>The function is the <strong>handler</strong>. <code>r</code> is the request coming in, and <code>w</code> is where you write the response.</li>
+  <li><code>json.NewEncoder(w).Encode(...)</code> turns a Go value into <strong>JSON</strong>, and the <code>Content-Type</code> header tells the caller that JSON is coming.</li>
+  <li><code>http.ListenAndServe(":8080", nil)</code> starts the server on port 8080 and keeps it running.</li>
+</ul>
+<p>The server also answers things you did not write. A request for a route that does not exist gets a 404, and the wrong method on a real route gets a 405:</p>
+<pre><code>$ curl -i localhost:8080/nope
+HTTP/1.1 404 Not Found
+
+$ curl -i -X POST localhost:8080/hello
+HTTP/1.1 405 Method Not Allowed</code></pre>
+<p>These numbers are <strong>status codes</strong>. 200 means it worked, 201 means something was created, 4xx means the request was wrong, and 5xx means the server failed. Your app reads them to decide what to show.</p>
+<p>One thing is missing: if you stop this server, anything it knew is gone. A real backend keeps data in a database.</p>
+
+<h2>Step 3: Save data in a database</h2>
+<p>Wiring a database by hand means tables, migrations, queries, validation and tests, which is a lot for a first project. Bogie is a free, open-source generator that writes that plain Go code for you, so you can see a complete backend working first and read how it is done afterwards. Install it:</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@latest
+bogie version</code></pre>
+<pre><code>v1.0.1</code></pre>
+<p>If your shell says <strong>command not found: bogie</strong>, add Go's bin folder to your <code>PATH</code>: <code>export PATH="$PATH:$(go env GOPATH)/bin"</code>.</p>
+<p>Create a new backend called <code>notes</code>, start its Postgres database in Docker, and prepare the database (the long list of <code>create</code> lines is trimmed):</p>
+<pre><code class="language-sh">bogie new notes
+cd notes
+make up
+bogie db:prepare</code></pre>
+<pre><code>      create  notes/AGENTS.md
+...
+         run  go mod tidy
+
+Next:
+  cd notes
+  make up             # postgres on :5440, via docker compose
+  bogie db:prepare    # create, migrate, seed
+  bogie server
+  curl localhost:8080/healthz
+...
+ready: postgres on :5440
+time=2026-11-29T19:12:24.207+07:00 level=INFO msg="database already exists" service=notes database=notes_development
+time=2026-11-29T19:12:24.207+07:00 level=INFO msg="schema: nothing to apply" service=notes dir=migrate</code></pre>
+<p>"database already exists" is fine: the Docker container creates it when it starts. Now add notes, each with a title and a body. One command writes the table, the queries, the routes, the handlers and their tests:</p>
+<pre><code class="language-sh">bogie g scaffold note title:string body:text
+bogie db:migrate</code></pre>
+<pre><code>      create  db/migrate/20261129121227_create_notes.sql
+      create  db/queries/notes.sql
+      create  app/models/note.go
+...
+      create  app/controllers/notes_controller.go
+      create  app/controllers/notes_controller_test.go
+...
+         run  sqlc generate
+time=2026-11-29T19:12:48.888+07:00 level=INFO msg="schema applied" service=notes from=0 to=20261129121227</code></pre>
+<p>A backend should refuse bad data. Open <code>app/models/note.go</code>, add <code>"fmt"</code> to its imports, and make the title required:</p>
+<pre><code class="language-go">func (n Note) Validate() error {
+	if n.Title == "" {
+		return fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	return nil
+}</code></pre>
+<p>Start the server. It runs on port 8080 too, so stop the Step 1 server first if it is still running:</p>
+<pre><code class="language-sh">bogie server</code></pre>
+<pre><code>...
+[GIN-debug] GET    /notes                    --&gt; notes/app/controllers.(*NotesController).Index-fm (4 handlers)
+[GIN-debug] POST   /notes                    --&gt; notes/app/controllers.(*NotesController).Create-fm (4 handlers)
+[GIN-debug] GET    /notes/:id                --&gt; notes/app/controllers.(*NotesController).Show-fm (4 handlers)
+[GIN-debug] PATCH  /notes/:id                --&gt; notes/app/controllers.(*NotesController).Update-fm (4 handlers)
+[GIN-debug] DELETE /notes/:id                --&gt; notes/app/controllers.(*NotesController).Destroy-fm (4 handlers)
+time=2026-11-29T19:12:59.601+07:00 level=INFO msg="http listening" service=notes addr=:8080 env=development</code></pre>
+<p>Those five lines are your routes. In the second terminal, save a note. An empty title is refused with a 422 by the rule you just wrote, and a good note is saved with a 201:</p>
+<pre><code>$ curl -i -X POST localhost:8080/notes \
+    -H "Content-Type: application/json" -d '{"title":""}'
+HTTP/1.1 422 Unprocessable Entity
+
+{"status":"error","error":"invalid: title is required"}
+
+$ curl -i -X POST localhost:8080/notes \
+    -H "Content-Type: application/json" -d '{"title":"Buy milk","body":"Oat, two cartons"}'
+HTTP/1.1 201 Created
+
+{"id":1,"title":"Buy milk","body":"Oat, two cartons","created_at":"2026-11-29T19:13:00.926776+07:00","updated_at":"2026-11-29T19:13:00.926776+07:00"}
+
+$ curl localhost:8080/notes
+{"notes":[{"id":1,"title":"Buy milk","body":"Oat, two cartons","created_at":"2026-11-29T19:13:00.926776+07:00","updated_at":"2026-11-29T19:13:00.926776+07:00"}]}</code></pre>
+<p>Stop the server and start it again, and the note is still there, because it lives in Postgres now. The code is all yours to read: the route list is in <code>app/controllers/notes_controller.go</code>, the table in <code>db/migrate/</code>, and the SQL in <code>db/queries/notes.sql</code>. When you are done for the day, <code>make down</code> stops the database and keeps the data.</p>
+
+<h2>What to learn next</h2>
+<ul>
+  <li><a href="/guides/build-a-backend-for-your-app.html">How to build a simple backend for your app</a>: the same steps for a to-do list, plus a web page that uses it.</li>
+  <li><a href="/guides/go-rest-api-postgres.html">Build a REST API with Go and Postgres</a>: update, delete and the generated tests, and how each piece works.</li>
+  <li><a href="/go-with-ai/">Learn Go with AI</a>, free to read online: the Go behind all of this, ending with <a href="/go-with-ai/go-web-api-net-http/">a JSON web API built with net/http</a>.</li>
+  <li><a href="/docs/getting-started.html">Getting started</a>: every Bogie command from this page, explained.</li>
+  <li><a href="/book.html">Bogie: How to Go from Zero to Production</a>: one real shop backend, from the first command to a deploy.</li>
+</ul>
+
+<h2>FAQ</h2>
+<h3>Which language should a beginner use for backend development?</h3>
+<p>Any mainstream one works: JavaScript (Node), Python, Go, Ruby, PHP or Java. Pick one and build something small with it. This guide uses Go because the language is small, the standard library already has a web server and JSON, and the compiler points out many mistakes before you run anything. The ideas carry over to every other language.</p>
+<h3>Do I need to learn frontend before backend?</h3>
+<p>No. You can test a backend with curl or a browser, as this guide does, without writing any HTML. Knowing a little HTML and JavaScript helps later, when you want a page that uses your backend; <a href="/guides/build-a-backend-for-your-app.html">How to build a simple backend for your app</a> adds one.</p>
+<h3>How long does it take to learn backend development?</h3>
+<p>You can run the first server on this page in a few minutes and have a database-backed API the same day. Getting comfortable, meaning you can design routes, model data, write tests and deploy on your own, usually takes a few months of building small projects. Building real things is faster than reading about them.</p>
+<h3>Do I need a framework?</h3>
+<p>Not to start. Go's built-in net/http package is enough for the first server here, and the free Learn Go with AI book builds a whole JSON API with it. A tool like Bogie saves the repetitive setup once you add a database: migrations, queries, validation and tests. What it writes is plain Go you can read and change.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A web server in one Go file that answers with text and JSON, and then a backend with a Postgres database, a validation rule and five routes for notes.</p>
+<p>New to Go itself? <a href="/go-with-ai/">Read the free Learn Go with AI book</a>. To go all the way to production, see the <a href="/book.html">Bogie book</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
