@@ -39,7 +39,7 @@
 <p class="guide-eyebrow"><a href="/compare/">Compare</a></p>
 <h1>Rails plus a Go service</h1>
 <p>A common way to adopt Go is not to rewrite the Rails app. Keep Rails as the application that signs users in and renders pages, and put a Go JSON API beside it for a bounded piece of work. <a href="/">Bogie</a> is a path to that service: it scaffolds an API-only, Postgres-only Go app with generators, and the app never imports Bogie itself.</p>
-<p>When a Go service is the right split, and when the API should stay in Rails, is covered in <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a>. This page is about running the two side by side: the database, authentication and deploy. The commands below are the ones already documented in the guides; nothing here is a special "Rails mode."</p>
+<p>When a Go service is the right split, and when the API should stay in Rails, is covered in <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a>. This page is about running the two side by side: the database, authentication and deploy. The commands below are the ones already documented in the docs; nothing here is a special "Rails mode."</p>
 
 <h2>Start the Go service</h2>
 <p>Install Bogie, then generate a service next to your Rails app, in its own directory and its own git repository. You need Go 1.26 or newer. Docker with Compose v2 is the default for the local Postgres; you can also <a href="/docs/own-postgres.html">point the app at a Postgres you already run</a>.</p>
@@ -52,7 +52,7 @@ bogie server</code></pre>
 <p><code>make up</code> starts Postgres in Docker on port 5440, so it does not clash with a Rails Postgres that is already listening on 5432. <code>bogie db:prepare</code> creates, migrates and seeds the database. <code>bogie server</code> (or <code>bogie s</code>) serves on <code>:8080</code>, migrates at boot, and in development reloads when you save a file. From there, <code>bogie g scaffold</code> and the other generators add resources the same way they would in any Bogie app. See <a href="/docs/getting-started.html">Getting started</a> and <a href="/docs/from-rails.html">Rails equivalents</a>.</p>
 
 <h2>The database: prefer one of its own</h2>
-<p>A generated app talks to Postgres and nothing else. In production, the premise in the <a href="/docs/deploying.html">deploying</a> guide is a Postgres server you already run: set <code>database.url</code> in the credentials to that server, <strong>as a database of this service's own</strong>. Locally, the same idea is <a href="/docs/own-postgres.html">Your own Postgres</a>:</p>
+<p>A generated app talks to Postgres and nothing else. In production, the premise in the <a href="/docs/deploying.html">Deploying</a> doc is a Postgres server you already run: set <code>database.url</code> in the credentials to that server, <strong>as a database of this service's own</strong>. Locally, the same idea is <a href="/docs/own-postgres.html">Your own Postgres</a>:</p>
 <pre><code class="language-sh">export DATABASE_URL='postgres://USER:PASSWORD@localhost:5432/blog_development?sslmode=disable'
 bogie db:prepare
 bogie s</code></pre>

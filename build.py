@@ -186,7 +186,7 @@ def sidebar(current):
     out = ['<input type="checkbox" id="docnav-toggle" class="docnav-toggle">',
            '<label for="docnav-toggle" class="docnav-button">Guide menu</label>',
            '<aside class="docnav"><nav aria-label="Guide">',
-           '<a class="docnav-home%s" href="/docs/">All guides</a>' % (" current" if current == "index" else "")]
+           '<a class="docnav-home%s" href="/docs/">All docs</a>' % (" current" if current == "index" else "")]
     for sec, items in NAV:
         out.append(f'<p class="docnav-h">{html.escape(sec)}</p><ul>')
         for slug, title in items:
@@ -834,7 +834,7 @@ def render(path, text, inc, version, supporters=""):
         text = text.replace("<!-- @supporters -->", supporters)
     if "<!-- @docs-start -->" in text:
         slug = path.stem
-        section = next((sec for s, _, sec in FLAT if s == slug), "Guides")
+        section = next((sec for s, _, sec in FLAT if s == slug), "Docs")
         text = text.replace("<!-- @docs-start -->",
                             f'<div class="doclayout">\n{sidebar(slug)}\n<div class="measure doc-main">', 1)
         text = re.sub(r"<article>.*?</article>", lambda m: anchors(m.group(0), slug), text, count=1, flags=re.S)
@@ -1118,7 +1118,7 @@ def check_markdown(rel, md):
 def markdown_copies_list():
     pages = [("index", "Working on a Bogie app")] + [(s, t) for s, t, _ in FLAT]
     lines = [f"- [{t}]({SITE}/docs/{s}.md)" for s, t in pages]
-    guides = [("index", "Guides: step-by-step Go walkthroughs")] + GUIDES
+    guides = [("index", "Articles: step-by-step Go walkthroughs")] + GUIDES
     lines += [f"- [{t}]({SITE}/guides/{s}.md)" for s, t in guides]
     compares = [("index", "Compare: Bogie, Gin and Rails")] + COMPARE
     lines += [f"- [{t}]({SITE}/compare/{s}.md)" for s, t in compares]

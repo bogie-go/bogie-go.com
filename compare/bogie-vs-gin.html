@@ -48,7 +48,7 @@
 <p>Bogie makes them once, out of tools the Go ecosystem already ships: Gin for HTTP, sqlc with pgx/v5 for queries, goose for SQL migrations embedded in the binary, optional River for jobs (same Postgres, no Redis), <code>log/slog</code> for logging, and Kamal 2 for deploy. The generated app never imports Bogie. Delete the tool tomorrow and the app does not notice.</p>
 
 <h2>What one generator writes</h2>
-<p>The difference shows up most clearly in <code>bogie g scaffold</code>. This command, from the <a href="/docs/controllers.html">controllers</a> guide, writes the model, the JSON views and a wired controller, then runs sqlc:</p>
+<p>The difference shows up most clearly in <code>bogie g scaffold</code>. This command, from the <a href="/docs/controllers.html">controllers</a> doc, writes the model, the JSON views and a wired controller, then runs sqlc:</p>
 <pre><code class="language-sh">bogie g scaffold post title:string body:text</code></pre>
 <pre><code>      create  db/migrate/20261028094504_create_posts.sql
       create  db/queries/posts.sql
