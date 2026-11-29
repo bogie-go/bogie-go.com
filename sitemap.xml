@@ -5,6 +5,10 @@
   <url><loc>https://bogie-go.com/free-chapters.html</loc><lastmod>2026-11-22</lastmod><priority>0.7</priority></url>
   <url><loc>https://bogie-go.com/guides/</loc><lastmod>2026-11-27</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/guides/go-rest-api-postgres.html</loc><lastmod>2026-11-27</lastmod><priority>0.8</priority></url>
+  <url><loc>https://bogie-go.com/compare/</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
+  <url><loc>https://bogie-go.com/compare/bogie-vs-gin.html</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
+  <url><loc>https://bogie-go.com/compare/go-vs-rails-for-apis.html</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
+  <url><loc>https://bogie-go.com/compare/rails-plus-go-service.html</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/docs/authentication.html</loc><lastmod>2026-11-13</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/docs/authorization.html</loc><lastmod>2026-11-13</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/docs/commands.html</loc><lastmod>2026-11-13</lastmod><priority>0.8</priority></url>

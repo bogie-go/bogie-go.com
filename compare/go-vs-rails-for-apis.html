@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go vs Rails for APIs: When Each One Fits</title>
+<meta name="description" content="When to keep an API in Rails and when a Go service fits, plus how Bogie lowers the cost for Rails teams that want a Go API beside their app.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/compare/go-vs-rails-for-apis.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Go vs Rails for APIs: When Each One Fits">
+<meta property="og:description" content="When to keep an API in Rails and when a Go service fits, plus how Bogie lowers the cost for Rails teams that want a Go API beside their app.">
+<meta property="og:url" content="https://bogie-go.com/compare/go-vs-rails-for-apis.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Go vs Rails for APIs: When Each One Fits">
+<meta name="twitter:description" content="When to keep an API in Rails and when a Go service fits, plus how Bogie lowers the cost for Rails teams that want a Go API beside their app.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Go vs Rails for APIs", "name": "Go vs Rails for APIs: When Each One Fits", "description": "When to keep an API in Rails and when a Go service fits, plus how Bogie lowers the cost for Rails teams that want a Go API beside their app.", "url": "https://bogie-go.com/compare/go-vs-rails-for-apis.html", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "go vs rails api, rails api vs golang, bogie rails", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/compare/go-vs-rails-for-apis.html"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Compare", "item": "https://bogie-go.com/compare/"}, {"@type": "ListItem", "position": 3, "name": "Go vs Rails for APIs", "item": "https://bogie-go.com/compare/go-vs-rails-for-apis.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/compare/">Compare</a></p>
+<h1>Go vs Rails for APIs</h1>
+<p>Rails is a strong way to build a JSON API, and for many apps it should stay that way. Go is a strong way too, especially when you want a small API service, a single binary, or a place to put work that benefits from Go's concurrency. This page is about when each one fits, and how <a href="/">Bogie</a> lowers the cost of the Go path for a team that already knows Rails.</p>
+
+<h2>When to keep the API in Rails</h2>
+<p>Keep it in Rails when the API is part of an app that already renders HTML, or will soon need views, sessions, mailers or the rest of the Rails stack. Bogie is API-only: it has no templates, no asset pipeline, no Turbo, no cookies, no CSRF and no <code>rails console</code>. The Rails app is the one that renders; a Bogie service is JSON.</p>
+<p>Keep it in Rails when the team is productive there and the work is ordinary request/response CRUD. There is no rule that an API must be rewritten in Go to be "proper." Moving a working Rails API has a cost, and Bogie does not remove the need to design the new service, migrate data or cut over traffic.</p>
+<p>Keep it in Rails when you rely on ActiveRecord associations, callbacks, scopes or a <code>where</code> chain as the way you query. In a Bogie app the SQL is written out in <code>.sql</code> files and compiled by sqlc. That is a feature if you want queries to be explicit. It is a poor trade if the Rails API is mostly ActiveRecord and that is serving you well.</p>
+
+<h2>When a Go service fits</h2>
+<p>A Go service fits when you want an API-only process with a clear boundary: a JSON API that a Rails app, a mobile app or another service can call. It also fits when you care about compiling to a single binary, shipping with a small container, or running work that is easier to express with Go's concurrency than with a Ruby worker.</p>
+<p>The usual pattern is not "replace Rails." It is "keep Rails, and put a Go service beside it" for a part of the system that benefits from that shape. How to do that, including the database, authentication and deploy, is on <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>.</p>
+
+<h2>What changes for a Rails developer</h2>
+<p>The one idea to carry over is that Go has no autoload and no <code>method_missing</code>. Nothing exists until it is written down and registered. Every "magic" Rails step has a visible line in a Bogie app, and the generators write those lines so you do not have to find them.</p>
+<p>Commands are spelled in a way a Rails developer will recognize, even though the tools underneath are different:</p>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>Bogie</th><th>Notes</th></tr>
+<tr><td><code>rails new blog</code></td><td><code>bogie new blog</code></td><td><code>--jobs</code> adds River; <code>--id=uuid</code> swaps the default bigint ids for uuids. API-only, Postgres-only; no <code>--api</code>, no <code>-d</code>.</td></tr>
+<tr><td><code>rails g scaffold post title:string</code></td><td><code>bogie g scaffold post title:string</code></td><td>Model, views and a wired controller; no HTML.</td></tr>
+<tr><td><code>rails server</code>, <code>rails s</code></td><td><code>bogie server</code>, <code>bogie s</code></td><td>Migrates at boot, as a deployed container does. Reloads on save in development.</td></tr>
+</table>
+</div>
+<p>The full lookup table, including models, jobs, credentials and what has no equivalent, is <a href="/docs/from-rails.html">Rails equivalents</a>.</p>
+
+<h2>How Bogie lowers the cost</h2>
+<p>The cost of a first Go API is usually not the language. It is the list of decisions around the language: which router, how to query Postgres, where migrations live, how tests and deploys work. Bogie makes those choices once. You still write Go, but you start from a layout and a pipeline that already work, with generators that also register what they write.</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@latest
+bogie new blog
+cd blog
+make up
+bogie g scaffold post title:string body:text
+bogie db:prepare
+bogie server</code></pre>
+<p>That is the same flow as the <a href="/docs/getting-started.html">getting started</a> guide. What it writes is plain Go on Gin, sqlc, goose and (if you pass <code>--jobs</code>) River. The app never imports Bogie. A Rails developer who already thinks in generators, conventions and a familiar command surface can read the result, because the files live by role: <code>app/controllers</code>, <code>app/models</code>, <code>db/migrate</code>.</p>
+<p>What Bogie will not do is turn Go into Rails. There is no <code>schema.rb</code>, no association DSL, no fixtures, and no framework runtime. If you want those, stay on Rails for that part of the system.</p>
+
+<section class="sample-cta">
+<h2>Get started</h2>
+<p>Install Bogie, then follow <a href="/docs/getting-started.html">Getting started</a>. The book <a href="/book.html">Bogie: How to Go from Zero to Production</a> walks a full shop, Bogie Depot, from zero to a deploy. New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+<div class="ctas">
+  <a class="btn btn-primary" href="/docs/getting-started.html">Getting started</a>
+  <a class="btn btn-outline" href="/book.html">The Bogie book</a>
+</div>
+<p>Also: <a href="/compare/bogie-vs-gin.html">Bogie vs plain Gin</a> and <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>

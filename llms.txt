@@ -11,6 +11,13 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [Guides](https://bogie-go.com/guides/): task-first walkthroughs, every command and output from a real run.
 - [Build a REST API with Go and Postgres](https://bogie-go.com/guides/go-rest-api-postgres.html): Go web development, step by step: create a JSON REST API on Postgres with full CRUD and tests. One command starts the app, and the plain Go code is yours.
 
+## Compare
+
+- [Compare](https://bogie-go.com/compare/): short comparisons of Bogie with plain Gin and with Rails.
+- [Bogie vs plain Gin](https://bogie-go.com/compare/bogie-vs-gin.html): what Bogie's generators add on top of a hand-wired Gin API. The app still uses Gin, and never imports Bogie.
+- [Go vs Rails for APIs](https://bogie-go.com/compare/go-vs-rails-for-apis.html): when to keep an API in Rails, when a Go service fits, and how Bogie lowers the cost for a Rails team.
+- [Rails plus a Go service](https://bogie-go.com/compare/rails-plus-go-service.html): how to run a Bogie JSON API beside an existing Rails app: the database, authentication and a Kamal deploy.
+
 ## Docs
 
 - [Getting started](https://bogie-go.com/docs/getting-started.html): Install Bogie, generate a new service, and get it migrating, seeded and serving.
