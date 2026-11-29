@@ -71,7 +71,7 @@ make up
 bogie g scaffold post title:string body:text
 bogie db:prepare
 bogie server</code></pre>
-<p>That is the same flow as the <a href="/docs/getting-started.html">getting started</a> guide. What it writes is plain Go on Gin, sqlc, goose and (if you pass <code>--jobs</code>) River. The app never imports Bogie. A Rails developer who already thinks in generators, conventions and a familiar command surface can read the result, because the files live by role: <code>app/controllers</code>, <code>app/models</code>, <code>db/migrate</code>.</p>
+<p>That is the same flow as the <a href="/docs/getting-started.html">Getting started</a> doc. What it writes is plain Go on Gin, sqlc, goose and (if you pass <code>--jobs</code>) River. The app never imports Bogie. A Rails developer who already thinks in generators, conventions and a familiar command surface can read the result, because the files live by role: <code>app/controllers</code>, <code>app/models</code>, <code>db/migrate</code>.</p>
 <p>What Bogie will not do is turn Go into Rails. There is no <code>schema.rb</code>, no association DSL, no fixtures, and no framework runtime. If you want those, stay on Rails for that part of the system.</p>
 
 <section class="sample-cta">
