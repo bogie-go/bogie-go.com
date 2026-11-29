@@ -68,7 +68,8 @@ h2.display { font-size: clamp(44px, 5.6vw, 80px); }
 .navlinks { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; font-size: 15px; }
 .navlinks a { text-decoration: none; font-weight: 500; }
 .navlinks a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.navlinks a.navcta { color: var(--accent); font-weight: 700; }
+/* the section you are on: set by build.py (nav_current), never by hand */
+.navlinks a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .navlinks a.ghost { border: 1.5px solid var(--ink); border-radius: 4px; padding: 9px 14px; }
 .navlinks a.ghost:hover { text-decoration: none; background: var(--ink); color: var(--on-ink); }
 
