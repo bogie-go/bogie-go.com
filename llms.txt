@@ -35,7 +35,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [Deploying](https://bogie-go.com/docs/deploying.html): One Docker image, every role, shipped with Kamal 2 to staging and production.
 - [Upgrading an app](https://bogie-go.com/docs/upgrading.html): bogie app:update, a three-way merge to a newer layout that keeps your edits.
 - [Conventions and agents](https://bogie-go.com/docs/conventions.html): The six rules every generated app keeps, and why the layout is the way it is.
-- [Rails equivalents](https://bogie-go.com/docs/from-rails.html): A lookup table: the Rails names for things, and where each one lives in a generated Bogie app.
+- [Rails equivalents](https://bogie-go.com/docs/from-rails.html): A Rails-to-Go map for Rails developers: the concept map, command equivalents, and side-by-side snippets.
 - [Command reference](https://bogie-go.com/docs/commands.html): Every Bogie command, every generator and every make target, in one place.
 - [Releases](https://bogie-go.com/docs/releases.html): What each Bogie version added or changed, newest first, with breaking changes marked.
 
