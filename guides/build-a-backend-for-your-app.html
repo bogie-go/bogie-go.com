@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Build a Simple Backend for Your App (API + Database, Fast)</title>
+<meta name="description" content="Need a backend for your app? Build a small JSON API with a Postgres database and a web page that uses it, in about 15 minutes. Every step is from a real run.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/build-a-backend-for-your-app.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="How to Build a Simple Backend for Your App (API + Database, Fast)">
+<meta property="og:description" content="Need a backend for your app? Build a small JSON API with a Postgres database and a web page that uses it, in about 15 minutes. Every step is from a real run.">
+<meta property="og:url" content="https://bogie-go.com/guides/build-a-backend-for-your-app.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to Build a Simple Backend for Your App (API + Database, Fast)">
+<meta name="twitter:description" content="Need a backend for your app? Build a small JSON API with a Postgres database and a web page that uses it, in about 15 minutes. Every step is from a real run.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "How to build a simple backend for your app", "name": "How to Build a Simple Backend for Your App (API + Database, Fast)", "description": "Need a backend for your app? Build a small JSON API with a Postgres database and a web page that uses it, in about 15 minutes. Every step is from a real run.", "url": "https://bogie-go.com/guides/build-a-backend-for-your-app.html", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "build a backend for my app, simple backend api, how to build a backend for an app, backend for mobile app, todo app backend", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/build-a-backend-for-your-app.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does my app need its own backend?", "acceptedAnswer": {"@type": "Answer", "text": "It needs one as soon as it saves data that should outlive one device, is shared between users, or must be checked before it is trusted. A to-do list that syncs between your phone and laptop needs a backend; a calculator does not."}}, {"@type": "Question", "name": "Should I use Firebase or Supabase instead?", "acceptedAnswer": {"@type": "Answer", "text": "They are a good fit when your app mostly stores and reads data and you would rather not run a server. Your own backend makes sense when you want your own rules and logic on the server, your data in a plain Postgres database you control, or no lock-in to one provider. The backend on this page is plain Go and Postgres, so you can run it anywhere."}}, {"@type": "Question", "name": "Can a mobile app use this backend?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. A mobile app calls the same routes with JSON, exactly like the curl commands on this page; only the base address changes, from localhost:8080 to wherever you deploy it. Browser security rules (CORS) do not apply to native mobile apps."}}, {"@type": "Question", "name": "Where do I host it?", "acceptedAnswer": {"@type": "Answer", "text": "Anywhere that runs a Linux server or a container. A Bogie app comes with a Dockerfile and a Kamal deploy file, and the Deploying doc walks through putting it on your own server."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Build a simple backend for your app", "item": "https://bogie-go.com/guides/build-a-backend-for-your-app.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Guides</a></p>
+<h1>How to build a simple backend for your app</h1>
+<p>You have an idea for an app, and it needs somewhere to keep its data: a backend. This guide builds one quickly, a small JSON API with a real database, plus a web page that uses it. It takes about fifteen minutes, and at the end you have code you own and understand, not a black box.</p>
+
+<h2>What you'll build</h2>
+<p>A to-do list. The backend stores tasks in Postgres and answers these routes, with JSON in and out:</p>
+<pre><code>GET    /tasks
+POST   /tasks
+GET    /tasks/:id
+PATCH  /tasks/:id
+DELETE /tasks/:id</code></pre>
+<p>The same server also serves a small web page at <code>/</code> where you add tasks and tick them off. Any front end can call the same routes later: a React app, a mobile app, or a script.</p>
+<p>You need Go 1.26 or newer and Docker with Compose v2, which runs Postgres for you. If you are new to Go, <a href="/go-with-ai/learn-to-code-with-ai/">Chapter 1 of the free Learn Go with AI book</a> covers installing it. Never built a backend before? <a href="/guides/backend-development-for-beginners.html">Backend development for beginners</a> explains routes, handlers and JSON first. Every command and output on this page was captured from a real run with Bogie v1.0.1 and Go 1.27.3.</p>
+
+<h2>Step 1: Create the backend</h2>
+<p>Bogie is a free, open-source (MIT) tool that writes a Go backend for you: routes, database migrations, queries, validation and tests, all plain Go you can read. Install it:</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@latest
+bogie version</code></pre>
+<pre><code>v1.0.1</code></pre>
+<p>If your shell says <strong>command not found: bogie</strong>, add Go's bin folder to your <code>PATH</code>: <code>export PATH="$PATH:$(go env GOPATH)/bin"</code>.</p>
+<p>Create the app, start its database, and prepare it (the long list of <code>create</code> lines is trimmed):</p>
+<pre><code class="language-sh">bogie new todo
+cd todo
+make up
+bogie db:prepare</code></pre>
+<pre><code>      create  todo/AGENTS.md
+...
+         run  go mod tidy
+...
+ Container todo-db  Healthy
+ready: postgres on :5440
+time=2026-11-29T19:13:23.224+07:00 level=INFO msg="database already exists" service=todo database=todo_development
+time=2026-11-29T19:13:23.224+07:00 level=INFO msg="schema: nothing to apply" service=todo dir=migrate</code></pre>
+<p><code>make up</code> runs Postgres in Docker on port 5440, so it does not clash with one you may already have on 5432. "database already exists" is fine: the container creates the database when it starts.</p>
+
+<h2>Step 2: Add tasks</h2>
+<p>Each task has a title and a done flag. One command writes the table, the queries, the five routes and their tests, and wires them in. Then apply the migration to create the table:</p>
+<pre><code class="language-sh">bogie g scaffold task title:string done:boolean
+bogie db:migrate</code></pre>
+<pre><code>      create  db/migrate/20261129121323_create_tasks.sql
+      create  db/queries/tasks.sql
+      create  app/models/task.go
+      create  app/models/task_test.go
+      create  db/adapter/tasks.go
+      create  db/adapter/tasks_test.go
+      create  test/factories/tasks.go
+      create  app/views/tasks.go
+      create  app/controllers/tasks_controller.go
+      create  app/controllers/tasks_controller_test.go
+      insert  app/controllers/application.go: Tasks *TasksController
+      insert  app/application.go: server.Tasks = controllers.NewTasksController(store, log)
+      insert  app/controllers/routes.go: s.Tasks.SetupRoutes(&amp;r.RouterGroup)
+         run  sqlc generate
+time=2026-11-29T19:13:24.234+07:00 level=INFO msg="schema applied" service=todo from=0 to=20261129121323</code></pre>
+<p>A task without a title makes no sense, so refuse it. Open <code>app/models/task.go</code>, add <code>"fmt"</code> to the imports, and fill in <code>Validate</code>. This is the only Go you write by hand:</p>
+<pre><code class="language-go">func (t Task) Validate() error {
+	if t.Title == "" {
+		return fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	return nil
+}</code></pre>
+
+<h2>Step 3: Start it and try the API</h2>
+<p>Start the server. It runs on port 8080 and rebuilds when you save a file:</p>
+<pre><code class="language-sh">bogie server</code></pre>
+<pre><code>...
+[GIN-debug] GET    /tasks                    --&gt; todo/app/controllers.(*TasksController).Index-fm (4 handlers)
+[GIN-debug] POST   /tasks                    --&gt; todo/app/controllers.(*TasksController).Create-fm (4 handlers)
+[GIN-debug] GET    /tasks/:id                --&gt; todo/app/controllers.(*TasksController).Show-fm (4 handlers)
+[GIN-debug] PATCH  /tasks/:id                --&gt; todo/app/controllers.(*TasksController).Update-fm (4 handlers)
+[GIN-debug] DELETE /tasks/:id                --&gt; todo/app/controllers.(*TasksController).Destroy-fm (4 handlers)
+time=2026-11-29T19:13:35.872+07:00 level=INFO msg="http listening" service=todo addr=:8080 env=development</code></pre>
+<p>In a second terminal, add a task, mark it done, and list them. A blank title gets a 422 from your rule. <code>PATCH</code> changes only the fields you send:</p>
+<pre><code>$ curl -i -X POST localhost:8080/tasks \
+    -H "Content-Type: application/json" -d '{"title":""}'
+HTTP/1.1 422 Unprocessable Entity
+
+{"status":"error","error":"invalid: title is required"}
+
+$ curl -i -X POST localhost:8080/tasks \
+    -H "Content-Type: application/json" -d '{"title":"Water the plants"}'
+HTTP/1.1 201 Created
+
+{"id":1,"title":"Water the plants","done":false,"created_at":"2026-11-29T19:13:36.724762+07:00","updated_at":"2026-11-29T19:13:36.724762+07:00"}
+
+$ curl -i -X PATCH localhost:8080/tasks/1 \
+    -H "Content-Type: application/json" -d '{"done":true}'
+HTTP/1.1 200 OK
+
+{"id":1,"title":"Water the plants","done":true,"created_at":"2026-11-29T19:13:36.724762+07:00","updated_at":"2026-11-29T19:13:36.733994+07:00"}
+
+$ curl localhost:8080/tasks
+{"tasks":[{"id":1,"title":"Water the plants","done":true,"created_at":"2026-11-29T19:13:36.724762+07:00","updated_at":"2026-11-29T19:13:36.733994+07:00"}]}</code></pre>
+<p>That is your backend: anything that can send HTTP and read JSON can use it now.</p>
+
+<h2>Step 4: Add a web page that uses it</h2>
+<p>A Bogie app serves files from its <code>public/</code> folder, and <code>public/index.html</code> answers at <code>/</code>. Because the page and the API come from the same server, the browser lets the page call the API with no extra setup. Create <code>public/index.html</code>:</p>
+<pre><code>&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;My tasks&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;h1&gt;My tasks&lt;/h1&gt;
+&lt;form id="add"&gt;
+  &lt;input id="title" placeholder="What needs doing?"&gt;
+  &lt;button&gt;Add&lt;/button&gt;
+&lt;/form&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+
+&lt;script&gt;
+const list = document.getElementById("list");
+
+async function load() {
+  const res = await fetch("/tasks");
+  const data = await res.json();
+  list.innerHTML = "";
+  for (const task of data.tasks) {
+    const li = document.createElement("li");
+    li.textContent = (task.done ? "✓ " : "") + task.title;
+    li.onclick = async () =&gt; {
+      await fetch("/tasks/" + task.id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done: !task.done }),
+      });
+      load();
+    };
+    list.append(li);
+  }
+}
+
+document.getElementById("add").onsubmit = async (e) =&gt; {
+  e.preventDefault();
+  const title = document.getElementById("title");
+  await fetch("/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: title.value }),
+  });
+  title.value = "";
+  load();
+};
+
+load();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p>The server rebuilds when you save an HTML file. Open <code>http://localhost:8080/</code>, type a task and press Add; click a task to tick it off or back on. Each click is the same <code>POST</code> or <code>PATCH</code> you sent with curl, and reloading the page shows the tasks are saved:</p>
+<pre><code>✓ Call mum
+Water the plants</code></pre>
+<p>Files in <code>public/</code> are built into the program, so the deployed app carries its page with it. The <a href="/docs/static-files.html">Static files</a> doc explains how to add CSS, images or a <code>robots.txt</code>.</p>
+<p>If your front end lives somewhere else, such as a React app on another domain, the browser asks the API for permission first (CORS), and a new app does not send those headers. Serving the page from <code>public/</code>, as here, avoids that. A mobile app is not a browser, so it calls the API directly.</p>
+
+<h2>Step 5: Run the tests</h2>
+<p>The scaffold wrote tests for the model, the database store and the routes. They use their own database, <code>todo_test</code>, so your tasks are safe. Create it once, then run everything:</p>
+<pre><code class="language-sh">TODO_ENV=test bogie db:prepare
+bogie test</code></pre>
+<p>Every package passed on this run, including with the title rule from Step 2 (trimmed to the packages with tests):</p>
+<pre><code>ok  	todo/app/controllers	3.050s	coverage: 76.7% of statements
+ok  	todo/app/middlewares	1.024s	coverage: 0.0% of statements
+ok  	todo/app/models	1.023s	coverage: 66.7% of statements
+ok  	todo/app/services/database	1.026s	coverage: 43.4% of statements
+ok  	todo/app/services/migrate	1.023s	coverage: 2.9% of statements
+ok  	todo/config	1.038s	coverage: 73.1% of statements
+ok  	todo/db/adapter	1.655s	coverage: 63.3% of statements
+ok  	todo/test/requests	1.348s	coverage: [no statements]</code></pre>
+
+<h2>Where to go from here</h2>
+<ul>
+  <li><strong>Users and logins.</strong> The <a href="/docs/authentication.html">Authentication</a> doc adds a token or API key check in front of your routes.</li>
+  <li><strong>Put it online.</strong> <a href="/docs/deploying.html">Deploying</a> ships the app to your own server with Kamal.</li>
+  <li><strong>See how it works.</strong> <a href="/guides/go-rest-api-postgres.html">Build a REST API with Go and Postgres</a> walks through the generated migration, queries and handlers, and <a href="/docs/getting-started.html">Getting started</a> explains every command.</li>
+  <li><strong>Learn the Go.</strong> <a href="/go-with-ai/">Learn Go with AI</a> is free to read online, from your first program to a web API.</li>
+</ul>
+
+<h2>FAQ</h2>
+<h3>Does my app need its own backend?</h3>
+<p>It needs one as soon as it saves data that should outlive one device, is shared between users, or must be checked before it is trusted. A to-do list that syncs between your phone and laptop needs a backend; a calculator does not.</p>
+<h3>Should I use Firebase or Supabase instead?</h3>
+<p>They are a good fit when your app mostly stores and reads data and you would rather not run a server. Your own backend makes sense when you want your own rules and logic on the server, your data in a plain Postgres database you control, or no lock-in to one provider. The backend on this page is plain Go and Postgres, so you can run it anywhere.</p>
+<h3>Can a mobile app use this backend?</h3>
+<p>Yes. A mobile app calls the same routes with JSON, exactly like the curl commands on this page; only the base address changes, from localhost:8080 to wherever you deploy it. Browser security rules (CORS) do not apply to native mobile apps.</p>
+<h3>Where do I host it?</h3>
+<p>Anywhere that runs a Linux server or a container. A Bogie app comes with a Dockerfile and a Kamal deploy file, and the Deploying doc walks through putting it on your own server.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A backend for a to-do app: a JSON API on Postgres with five routes, a validation rule and passing tests, and a web page that uses it, all in plain Go you own.</p>
+<p>The <a href="/book.html">Bogie book</a> takes a real shop backend from the first command to production. New to Go? <a href="/go-with-ai/">Read the free Learn Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
