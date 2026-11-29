@@ -6,7 +6,7 @@ Pages are plain HTML with a few markers that this script fills in:
   Learn Go with AI chapter pages also get _includes/go-with-ai-next-step.html
   (injected here; no marker in the chapter source, so a regenerate still gets it)
   <!-- @docs-start --> ... <!-- @docs-end -->  docs pages: sidebar + prev/next
-  <!-- @guide-start --> ... <!-- @guide-end -->  guides/ pages: no sidebar, no prev/next
+  <!-- @guide-start --> ... <!-- @guide-end -->  guides/ and compare/ pages: no sidebar, no prev/next
   <!-- @script -->                         the one inline script (SCRIPT below), in the footer
   <!-- @supporters -->                     homepage book sponsors, from sponsors.json
   {{VERSION}} / {{VERSION_NUM}} / {{SECTION}}
@@ -17,7 +17,7 @@ Docs and guides pages also get an id and a "#" link on every <h2>/<h3>, and an
 The version is the latest tag from the Go module proxy. If that fetch fails,
 BOGIE_VERSION or the last known version in FALLBACK_VERSION is used.
 
-Every docs and guides page also gets a Markdown copy, _site/<dir>/<slug>.md, converted here
+Every docs, guides and compare page also gets a Markdown copy, _site/<dir>/<slug>.md, converted here
 from the rendered <article> (so it can never drift from the HTML). The .md files
 are not in sitemap.xml; llms.txt lists them at its <!-- @markdown-copies --> marker.
 
@@ -70,6 +70,15 @@ FLAT = [(slug, title, sec) for sec, items in NAV for slug, title in items]
 # guides/index.html. Same anchors, highlighting and Markdown copy as docs, but
 # no sidebar and no prev/next. Add a new guide here and to guides/index.html.
 GUIDES = [("go-rest-api-postgres", "Build a REST API with Go and Postgres")]
+
+# The compare/ section: standalone comparison pages, one page each, listed on
+# compare/index.html. Same anchors, highlighting and Markdown copy as guides.
+# Add a new page here and to compare/index.html.
+COMPARE = [
+    ("bogie-vs-gin", "Bogie vs plain Gin"),
+    ("go-vs-rails-for-apis", "Go vs Rails for APIs"),
+    ("rails-plus-go-service", "Rails plus a Go service"),
+]
 
 
 # The one script on the site, inlined by the footer's <!-- @script --> marker.
@@ -832,11 +841,14 @@ def render(path, text, inc, version, supporters=""):
         text = text.replace("{{SECTION}}", section)
     if "<!-- @guide-start -->" in text:
         slug = path.stem
+        section = path.relative_to(ROOT).parts[0]
+        if section not in ("guides", "compare"):
+            sys.exit(f"error: <!-- @guide-start --> is only for guides/ and compare/, not {path.relative_to(ROOT)}")
         text = text.replace("<!-- @guide-start -->", '<div class="measure doc-main guide-main">', 1)
         text = re.sub(r"<article>.*?</article>", lambda m: anchors(m.group(0), slug), text, count=1, flags=re.S)
-        text = re.sub(r"(<article>.*?</h1>)", lambda m: m.group(1) + "\n" + MD_LINK_IN % ("guides", slug), text, count=1, flags=re.S)
+        text = re.sub(r"(<article>.*?</h1>)", lambda m: m.group(1) + "\n" + MD_LINK_IN % (section, slug), text, count=1, flags=re.S)
         text = re.sub(r'(<link rel="canonical" href="[^"]*">)',
-                      lambda m: m.group(1) + '\n<link rel="alternate" type="text/markdown" href="%s/guides/%s.md">' % (SITE, slug),
+                      lambda m: m.group(1) + '\n<link rel="alternate" type="text/markdown" href="%s/%s/%s.md">' % (SITE, section, slug),
                       text, count=1)
         text = text.replace("<!-- @guide-end -->", "</div>", 1)
     text = highlight_html(text)
@@ -1103,6 +1115,8 @@ def markdown_copies_list():
     lines = [f"- [{t}]({SITE}/docs/{s}.md)" for s, t in pages]
     guides = [("index", "Guides: step-by-step Go walkthroughs")] + GUIDES
     lines += [f"- [{t}]({SITE}/guides/{s}.md)" for s, t in guides]
+    compares = [("index", "Compare: Bogie, Gin and Rails")] + COMPARE
+    lines += [f"- [{t}]({SITE}/compare/{s}.md)" for s, t in compares]
     return "\n".join(lines)
 
 
@@ -1116,6 +1130,9 @@ def main():
     for slug, _ in GUIDES:
         if not (ROOT / "guides" / f"{slug}.html").is_file():
             sys.exit(f"error: GUIDES lists guides/{slug}.html, which does not exist")
+    for slug, _ in COMPARE:
+        if not (ROOT / "compare" / f"{slug}.html").is_file():
+            sys.exit(f"error: COMPARE lists compare/{slug}.html, which does not exist")
     if OUT.exists():
         shutil.rmtree(OUT)
     for src in ROOT.rglob("*"):
@@ -1137,7 +1154,7 @@ def main():
             elif rel == Path("go-with-ai/index.html") and "gwa-next-step" in out:
                 sys.exit(f"error: {rel}: the next-step block belongs on chapter pages, not the table of contents")
             dst.write_text(out)
-            if rel.parts[0] in ("docs", "guides"):
+            if rel.parts[0] in ("docs", "guides", "compare"):
                 m = re.search(r"<article>.*?</article>", out, re.S)
                 if not m or 'rel="alternate" type="text/markdown"' not in out:
                     sys.exit(f"error: {rel}: no <article> or no Markdown alternate link")

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogie vs Plain Gin: What the Generators Add</title>
+<meta name="description" content="What Bogie's generators add on top of a hand-wired Gin API: migrations, sqlc queries, registration, tests and a deploy path. The app still uses Gin, and never imports Bogie.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/compare/bogie-vs-gin.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Bogie vs Plain Gin: What the Generators Add">
+<meta property="og:description" content="What Bogie's generators add on top of a hand-wired Gin API: migrations, sqlc queries, registration, tests and a deploy path. The app still uses Gin, and never imports Bogie.">
+<meta property="og:url" content="https://bogie-go.com/compare/bogie-vs-gin.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bogie vs Plain Gin: What the Generators Add">
+<meta name="twitter:description" content="What Bogie's generators add on top of a hand-wired Gin API: migrations, sqlc queries, registration, tests and a deploy path. The app still uses Gin, and never imports Bogie.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Bogie vs plain Gin", "name": "Bogie vs Plain Gin: What the Generators Add", "description": "What Bogie's generators add on top of a hand-wired Gin API: migrations, sqlc queries, registration, tests and a deploy path. The app still uses Gin, and never imports Bogie.", "url": "https://bogie-go.com/compare/bogie-vs-gin.html", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "bogie vs gin, gin golang generator, go api scaffold", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/compare/bogie-vs-gin.html"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Compare", "item": "https://bogie-go.com/compare/"}, {"@type": "ListItem", "position": 3, "name": "Bogie vs plain Gin", "item": "https://bogie-go.com/compare/bogie-vs-gin.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/compare/">Compare</a></p>
+<h1>Bogie vs plain Gin</h1>
+<p>Bogie is not an alternative to <a href="https://gin-gonic.com/">Gin</a>. A generated Bogie app uses Gin for HTTP, and the handlers it writes are ordinary Gin code you can read and change. The comparison is with the work of wiring a Gin API by hand: choosing a database layer, writing migrations, mounting routes, and keeping all of that registered as the app grows.</p>
+
+<h2>Gin is the router</h2>
+<p>Bogie picks one tool per concern and wires it once. For HTTP, that tool is Gin. It is not configurable: generated apps are Gin only, and Postgres only, on purpose. If you want a blank project where you pick the router yourself, a starter such as go-blueprint is a better fit. If you want a full-stack Go framework with views, look at Andurel. Bogie is for a narrower case: an API-only service on Postgres, where you would rather start from decisions already made than make them again.</p>
+
+<h2>What you still have to decide by hand</h2>
+<p>Starting from Gin alone, you still have to choose how to talk to Postgres, where migrations live, how queries are checked, how secrets are stored, how the app is tested, and how it ships. You also have to remember to register every new route, because Go has no autoload. That list is the hard part of a Go service, and every team makes those choices again from scratch.</p>
+<p>Bogie makes them once, out of tools the Go ecosystem already ships: Gin for HTTP, sqlc with pgx/v5 for queries, goose for SQL migrations embedded in the binary, optional River for jobs (same Postgres, no Redis), <code>log/slog</code> for logging, and Kamal 2 for deploy. The generated app never imports Bogie. Delete the tool tomorrow and the app does not notice.</p>
+
+<h2>What one generator writes</h2>
+<p>The difference shows up most clearly in <code>bogie g scaffold</code>. This command, from the <a href="/docs/controllers.html">controllers</a> guide, writes the model, the JSON views and a wired controller, then runs sqlc:</p>
+<pre><code class="language-sh">bogie g scaffold post title:string body:text</code></pre>
+<pre><code>      create  db/migrate/20261028094504_create_posts.sql
+      create  db/queries/posts.sql
+      create  app/models/post.go
+      create  app/models/post_test.go
+      create  db/adapter/posts.go
+      create  db/adapter/posts_test.go
+      create  test/factories/posts.go
+      create  app/views/posts.go
+      create  app/controllers/posts_controller.go
+      create  app/controllers/posts_controller_test.go
+      insert  app/controllers/application.go: Posts *PostsController
+      insert  app/application.go: server.Posts = controllers.NewPostsController(store, log)
+      insert  app/controllers/routes.go: s.Posts.SetupRoutes(&amp;r.RouterGroup)
+         run  sqlc generate</code></pre>
+<p>The last three <code>insert</code> lines are the registration a hand-wired Gin app has to remember. The generators write them above visible <code>// bogie:</code> markers; <code>bogie doctor</code> checks that they are still intact, and <code>bogie d scaffold post</code> takes the files and those lines out again.</p>
+
+<h2>The Gin code is yours</h2>
+<p>The controller it writes is plain Gin. A handler converts HTTP into model values, calls one store method, and converts the result back. <code>*gin.Context</code> never travels below <code>app/controllers</code>:</p>
+<pre><code class="language-go">func (ctl *PostsController) SetupRoutes(router *gin.RouterGroup) {
+	posts := router.Group("/posts")
+	posts.GET("", ctl.Index)
+	posts.POST("", ctl.Create)
+	posts.GET("/:id", ctl.Show)
+	posts.PATCH("/:id", ctl.Update)
+	posts.DELETE("/:id", ctl.Destroy)
+}
+
+func (ctl *PostsController) Show(c *gin.Context) {
+	p, err := ctl.Store.GetPost(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		ctl.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, postView(p))
+}</code></pre>
+<p>You can change any of this, or drop Gin later, the way you would in an app you wrote yourself. Bogie is a scaffolder, then it is gone: there is no framework runtime, no base class and no DSL.</p>
+
+<h2>When plain Gin is enough</h2>
+<p>If you already have a Gin service you are happy with, you do not need Bogie to keep building it. If you want to try a different router, Bogie will not help: it is Gin only. And if you only need a tiny handler with the standard library, you can start there; the free <a href="/go-with-ai/go-web-api-net-http/">Go with AI</a> book builds a JSON API on <code>net/http</code> that way.</p>
+<p>Bogie earns its place when you want the rest of the path as well: a migration, typed SQL, tests, credentials, live reload in development, and a Kamal deploy, without assembling that pipeline yourself. A walkthrough that uses these same commands, captured from a real run, is <a href="/guides/go-rest-api-postgres.html">Build a REST API with Go and Postgres</a>.</p>
+
+<section class="sample-cta">
+<h2>Get started</h2>
+<p>Install Bogie and generate a service. You need Go 1.26 or newer, and Docker with Compose v2 for the local Postgres (or <a href="/docs/own-postgres.html">point the app at a Postgres you already run</a>).</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@latest
+bogie new blog &amp;&amp; cd blog
+make up &amp;&amp; bogie db:prepare &amp;&amp; bogie server</code></pre>
+<div class="ctas">
+  <a class="btn btn-primary" href="/docs/getting-started.html">Getting started</a>
+  <a class="btn btn-outline" href="/book.html">The Bogie book</a>
+</div>
+<p>Also: <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a> and <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
