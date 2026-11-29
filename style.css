@@ -246,6 +246,7 @@ tr:last-child td { border-bottom: 0; }
 .measure :not(pre) > code { overflow-wrap: break-word; }
 .measure ul, .measure ol { padding-left: 22px; }
 .measure .table-wrap { margin: 16px 0; }
+.measure .table-wrap pre { margin: 0; padding: 12px 14px; font-size: 12.5px; }
 .measure table code { background: none; padding: 0; }
 .measure table td, .measure table th { font-size: 14.5px; }
 .guide-list { list-style: none; margin: 32px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); }

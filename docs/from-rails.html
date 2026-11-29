@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rails equivalents: Bogie</title>
-<meta name="description" content="A lookup table: the Rails names for things, and where each one lives in a generated Bogie app.">
+<title>From Rails to Go: a Bogie map for Rails developers</title>
+<meta name="description" content="A Rails-to-Go guide for Rails developers learning Bogie: concept map, command equivalents, and side-by-side snippets for models, handlers, jobs and config.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <link rel="canonical" href="https://bogie-go.com/docs/from-rails.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Bogie">
-<meta property="og:title" content="Rails equivalents: Bogie">
-<meta property="og:description" content="A lookup table: the Rails names for things, and where each one lives in a generated Bogie app.">
+<meta property="og:title" content="From Rails to Go: a Bogie map for Rails developers">
+<meta property="og:description" content="A Rails-to-Go guide for Rails developers learning Bogie: concept map, command equivalents, and side-by-side snippets for models, handlers, jobs and config.">
 <meta property="og:url" content="https://bogie-go.com/docs/from-rails.html">
 <meta property="og:image" content="https://bogie-go.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Rails equivalents: Bogie">
-<meta name="twitter:description" content="A lookup table: the Rails names for things, and where each one lives in a generated Bogie app.">
+<meta name="twitter:title" content="From Rails to Go: a Bogie map for Rails developers">
+<meta name="twitter:description" content="A Rails-to-Go guide for Rails developers learning Bogie: concept map, command equivalents, and side-by-side snippets for models, handlers, jobs and config.">
 <meta name="twitter:image" content="https://bogie-go.com/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Rails equivalents", "description": "A lookup table: the Rails names for things, and where each one lives in a generated Bogie app.", "url": "https://bogie-go.com/docs/from-rails.html", "dateModified": "2026-10-19", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "Rails equivalents", "item": "https://bogie-go.com/docs/from-rails.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Rails equivalents", "description": "A Rails-to-Go guide for Rails developers learning Bogie: concept map, command equivalents, and side-by-side snippets for models, handlers, jobs and config.", "url": "https://bogie-go.com/docs/from-rails.html", "dateModified": "2026-10-19", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "Rails equivalents", "item": "https://bogie-go.com/docs/from-rails.html"}]}]}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
 <script>
@@ -39,9 +39,23 @@
 <p class="guide-eyebrow">{{SECTION}}</p>
 <h1>Rails equivalents</h1>
 
-<p>A lookup table for anyone who knows Rails and is reading or extending a Bogie app: the Rails name for something, and where it lives here. It is reference only; the other guides cover how Bogie works on its own terms.</p>
+<p>If you know Rails and are learning Go, this page is the map. Bogie is a Rails-style generator for API-only Go services: you keep familiar commands such as <code>new</code>, <code>g model</code>, <code>g scaffold</code> and <code>db:migrate</code>, and the app they write is plain Go you can read and change. Start with the concept map and the side-by-side snippets, then follow the linked guides, or walk the same path in the book <a href="/book.html">Bogie: How to Go from Zero to Production</a>.</p>
 
 <p>The one idea to carry over: <strong>Go has no autoload and no <code>method_missing</code>.</strong> Nothing exists until it is written down and registered, so every "magic" Rails step has a visible line here, and the generators write those lines so you do not have to find them.</p>
+
+<h2>The concept map</h2>
+<p>A short Rails-to-Bogie map of the pieces you reach for every day. The command and file tables below fill in the details.</p>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>In Bogie</th><th>Where to read</th></tr>
+<tr><td>Models</td><td>A plain struct in <code>app/models</code>, SQL in <code>db/queries</code>, and store methods in <code>db/adapter</code>. sqlc compiles the queries.</td><td><a href="models.html">Models and migrations</a></td></tr>
+<tr><td>Migrations</td><td>goose SQL in <code>db/migrate</code>, not Ruby. <code>bogie g migration</code>, then <code>bogie db:migrate</code>. The migrations are the schema; there is no <code>db/schema.rb</code>.</td><td><a href="models.html">Models and migrations</a></td></tr>
+<tr><td>Controllers / handlers</td><td>A <code>*Controller</code> type with <code>SetupRoutes</code> and actions on <code>*gin.Context</code>. <code>bogie g scaffold</code> or <code>g controller</code> writes it and registers it. JSON only; no HTML views.</td><td><a href="controllers.html">Resources, controllers and routing</a></td></tr>
+<tr><td>Jobs</td><td>River workers on the same Postgres. Add them with <code>bogie new --jobs</code> or later with <code>bogie g job</code>. Enqueue with <code>app.Jobs.Insert</code>.</td><td><a href="jobs.html">Background jobs</a></td></tr>
+<tr><td>Generators</td><td><code>bogie g</code> and <code>bogie d</code>, the same verbs as <code>rails g</code> and <code>rails d</code>: model, migration, scaffold, controller, job, plus seed, service, authentication, policy and config.</td><td><a href="commands.html">Command reference</a></td></tr>
+<tr><td>Config</td><td>Environment variables plus encrypted credentials files, the same pattern as Rails. <code>bogie credentials:edit</code>, with <code>-e production</code> for that environment. Settings are fields on <code>config.Config</code>, validated at boot.</td><td><a href="configuration.html">Configuration and credentials</a></td></tr>
+</table>
+</div>
 
 <h2>Commands</h2>
 <div class="table-wrap">
@@ -116,6 +130,105 @@
 <p>So <code>Post.find(id)</code> is <code>store.GetPost(ctx, id)</code>, <code>Post.create(attrs)</code> is <code>store.CreatePost(ctx, models.Post{...})</code>, and a new query is a new named statement in the <code>.sql</code> file plus a store method that calls it. There is no <code>where</code> builder; the SQL is written out, which is the point.</p>
 <p>Associations are a foreign key and a query. <code>post:references</code> on a model writes the column, the constraint and the index; <code>has_many :comments</code> is <code>ListCommentsForPost</code> in <code>db/queries/comments.sql</code> when you need it.</p>
 
+
+<h2>Side by side</h2>
+<p>The same four tasks in Rails and in a generated Bogie app. The Bogie commands, flags and snippets match the generators and the other guides; they are not simplified here.</p>
+
+<h3>A new app and a resource</h3>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>Bogie</th></tr>
+<tr>
+<td><pre><code>rails new blog --api -d postgresql
+cd blog
+rails g scaffold post title:string body:text
+rails db:migrate
+rails s</code></pre></td>
+<td><pre><code>bogie new blog
+cd blog
+make up
+bogie db:prepare
+bogie g scaffold post title:string body:text
+bogie server</code></pre></td>
+</tr>
+</table>
+</div>
+<p>Bogie is API-only and Postgres-only, so there is no <code>--api</code> and no <code>-d</code>. <code>--jobs</code> adds River; <code>--id=uuid</code> swaps the default bigint ids for uuids. See <a href="getting-started.html">Getting started</a>.</p>
+
+<h3>A migration</h3>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>Bogie</th></tr>
+<tr>
+<td><pre><code>create_table :posts do |t|
+  t.string :title, null: false, default: ""
+  t.text :body, null: false, default: ""
+  t.timestamps
+end</code></pre></td>
+<td><pre><code class="language-sql">-- +goose Up
+CREATE TABLE posts (
+    id         bigserial   PRIMARY KEY,
+    title      varchar     NOT NULL DEFAULT '',
+    body       text        NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- +goose Down
+DROP TABLE posts;</code></pre></td>
+</tr>
+</table>
+</div>
+<p><code>bogie g model post title body:text</code> writes that SQL, plus the model, the queries, the store, a spec and a factory. To change a table later, <code>bogie g migration add_slug_to_posts slug:string:uniq</code>. See <a href="models.html">Models and migrations</a>.</p>
+
+<h3>A show action</h3>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>Bogie</th></tr>
+<tr>
+<td><pre><code>class PostsController &lt; ApplicationController
+  def show
+    post = Post.find(params[:id])
+    render json: post
+  end
+end</code></pre></td>
+<td><pre><code class="language-go">func (ctl *PostsController) SetupRoutes(router *gin.RouterGroup) {
+	posts := router.Group("/posts")
+	posts.GET("", ctl.Index)
+	posts.POST("", ctl.Create)
+	posts.GET("/:id", ctl.Show)
+	posts.PATCH("/:id", ctl.Update)
+	posts.DELETE("/:id", ctl.Destroy)
+}
+
+func (ctl *PostsController) Show(c *gin.Context) {
+	p, err := ctl.Store.GetPost(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		ctl.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, postView(p))
+}</code></pre></td>
+</tr>
+</table>
+</div>
+<p><code>ctl.fail</code> maps <code>ErrNotFound</code> to 404 and <code>ErrInvalid</code> to 422; anything else is a logged 500. A model type never doubles as a wire type: <code>postView</code> builds the JSON from <code>app/views</code>. See <a href="controllers.html">Resources, controllers and routing</a>.</p>
+
+<h3>Enqueue a job</h3>
+<div class="table-wrap">
+<table>
+<tr><th>Rails</th><th>Bogie</th></tr>
+<tr>
+<td><pre><code>SendWelcomeJob.perform_later(id)</code></pre></td>
+<td><pre><code class="language-go">app.Jobs.Insert(ctx, jobs.SendWelcomeArgs{}, nil)
+
+// or, so the enqueue commits with the row:
+app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre></td>
+</tr>
+</table>
+</div>
+<p>Add jobs with <code>bogie new blog --jobs</code>, or later with <code>bogie g job send_welcome</code> (the first job on an app that has none adds River first). A periodic job takes <code>--every "0 9 * * *"</code>. Run the worker with <code>bogie worker</code>. See <a href="jobs.html">Background jobs</a>.</p>
+
 <h2>In the code</h2>
 <div class="table-wrap">
 <table>
@@ -130,7 +243,7 @@
 <tr><td><code>Current.user</code></td><td><code>middlewares.Subject(c)</code>, the verified token's subject; load the record if you need it</td></tr>
 <tr><td><code>Post.find(id)</code></td><td><code>ctl.Store.GetPost(ctx, id)</code></td></tr>
 <tr><td><code>post.save</code></td><td><code>store.CreatePost(ctx, post)</code> or <code>store.UpdatePost(ctx, post)</code>; validation runs inside</td></tr>
-<tr><td><code>SendWelcomeJob.perform_later(id)</code></td><td><code>app.Jobs.Insert(ctx, jobs.SendWelcomeArgs{ID: id}, nil)</code>; <code>InsertTx</code> inside a transaction</td></tr>
+<tr><td><code>SendWelcomeJob.perform_later(id)</code></td><td><code>app.Jobs.Insert(ctx, jobs.SendWelcomeArgs{}, nil)</code>; <code>InsertTx</code> inside a transaction. The generated <code>Args</code> struct starts empty; uncomment or add fields (an id, for example) when the worker needs them.</td></tr>
 <tr><td><code>Rails.logger.info</code></td><td><code>log.InfoContext(ctx, ...)</code>, a <code>*slog.Logger</code> passed in, never global</td></tr>
 <tr><td><code>Rails.env.production?</code></td><td><code>cfg.Env == config.EnvProduction</code></td></tr>
 <tr><td><code>ENV["X"]</code>, <code>Rails.application.credentials.x</code></td><td>a field on the <code>config.Config</code> struct, validated at boot</td></tr>
@@ -165,6 +278,8 @@
 </ul>
 
 <p>For when a Go service fits beside Rails, and what Bogie adds on top of Gin, see <a href="/compare/">Compare</a>: <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a>, <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>, and <a href="/compare/bogie-vs-gin.html">Bogie vs plain Gin</a>.</p>
+
+<p>To generate a service and try the commands yourself, start at <a href="getting-started.html">Getting started</a>. For every command and flag, see the <a href="commands.html">command reference</a>. To learn the same path end to end, the book <a href="/book.html">Bogie: How to Go from Zero to Production</a> builds one real shop, Bogie Depot.</p>
 </article>
 <!-- @docs-end -->
 

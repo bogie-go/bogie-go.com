@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Testing and CI: Bogie</title>
-<meta name="description" content="Where tests live, what bin/ci runs, and what doctor checks before either does.">
+<title>Test a Go API with Ginkgo specs, bin/ci and doctor</title>
+<meta name="description" content="Where Bogie tests live, what bin/ci runs, and what bogie doctor checks before either starts. Ginkgo specs, factories and CI for a generated Go API.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <link rel="canonical" href="https://bogie-go.com/docs/testing.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Bogie">
-<meta property="og:title" content="Testing and CI: Bogie">
-<meta property="og:description" content="Where tests live, what bin/ci runs, and what doctor checks before either does.">
+<meta property="og:title" content="Test a Go API with Ginkgo specs, bin/ci and doctor">
+<meta property="og:description" content="Where Bogie tests live, what bin/ci runs, and what bogie doctor checks before either starts. Ginkgo specs, factories and CI for a generated Go API.">
 <meta property="og:url" content="https://bogie-go.com/docs/testing.html">
 <meta property="og:image" content="https://bogie-go.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Testing and CI: Bogie">
-<meta name="twitter:description" content="Where tests live, what bin/ci runs, and what doctor checks before either does.">
+<meta name="twitter:title" content="Test a Go API with Ginkgo specs, bin/ci and doctor">
+<meta name="twitter:description" content="Where Bogie tests live, what bin/ci runs, and what bogie doctor checks before either starts. Ginkgo specs, factories and CI for a generated Go API.">
 <meta name="twitter:image" content="https://bogie-go.com/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Testing and CI", "description": "Where tests live, what bin/ci runs, and what doctor checks before either does.", "url": "https://bogie-go.com/docs/testing.html", "dateModified": "2026-10-31", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "Testing and CI", "item": "https://bogie-go.com/docs/testing.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Testing and CI", "description": "Where Bogie tests live, what bin/ci runs, and what bogie doctor checks before either starts. Ginkgo specs, factories and CI for a generated Go API.", "url": "https://bogie-go.com/docs/testing.html", "dateModified": "2026-10-31", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "Testing and CI", "item": "https://bogie-go.com/docs/testing.html"}]}]}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
 <script>
