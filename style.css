@@ -294,9 +294,25 @@ a.pill { text-decoration: none; color: inherit; }
   .docnav-toggle:checked ~ .docnav { display: block; }
 }
 
-/* guides/: the docs look without the sidebar, at the same reading width */
-.measure.guide-main { max-width: 824px; }
-@media (max-width: 600px) { .measure.guide-main { max-width: none; } }
+/* guides/ and compare/: same 1200px shell as the docs layout
+   (.measure is already max-width: 1200px). Keep long prose at the
+   docs reading width (760px); lists, tables, the page TOC and code
+   can use the full measure. */
+.measure.guide-main p,
+.measure.guide-main li {
+  max-width: 760px;
+}
+.measure.guide-main .guide-list,
+.measure.guide-main .guide-list li,
+.measure.guide-main .guide-list p,
+.measure.guide-main .table-wrap,
+.measure.guide-main pre,
+.measure.guide-main .codewrap,
+.measure.guide-main .onpage,
+.measure.guide-main .onpage li,
+.measure.guide-main .features {
+  max-width: none;
+}
 
 /* numbered rules list inside guide pages (the .rules grid is for the dark home band) */
 .guide-rules { padding-left: 1.4em; display: flex; flex-direction: column; gap: 12px; }
