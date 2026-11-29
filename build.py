@@ -184,7 +184,7 @@ def sitemap(text):
 
 def sidebar(current):
     out = ['<input type="checkbox" id="docnav-toggle" class="docnav-toggle">',
-           '<label for="docnav-toggle" class="docnav-button">Guide menu</label>',
+           '<label for="docnav-toggle" class="docnav-button">Docs menu</label>',
            '<aside class="docnav"><nav aria-label="Guide">',
            '<a class="docnav-home%s" href="/docs/">All docs</a>' % (" current" if current == "index" else "")]
     for sec, items in NAV:
@@ -822,11 +822,33 @@ def inject_gwa_next_step(text, block):
     return text[:idx] + block + "\n" + text[idx:]
 
 
+def nav_current(header, path):
+    """Mark the top-nav link for the section this page is in with
+    aria-current="page" (styled as an underline). Pages in no section,
+    such as the homepage or team.html, get no mark."""
+    rel = path.relative_to(ROOT).as_posix()
+    if rel.startswith("docs/"):
+        href = "/docs/"
+    elif rel.startswith("guides/"):
+        href = "/guides/"
+    elif rel.startswith("compare/"):
+        href = "/compare/"
+    elif rel in ("book.html", "free-chapters.html"):
+        href = "/book.html"
+    elif rel.startswith("go-with-ai/"):
+        href = "/go-with-ai/"
+    else:
+        return header
+    if f'<a href="{href}">' not in header:
+        sys.exit(f"error: the header has no nav link to {href}")
+    return header.replace(f'      <a href="{href}">', f'      <a href="{href}" aria-current="page">', 1)
+
+
 def render(path, text, inc, version, supporters=""):
     d = git_date(path.relative_to(ROOT))
     if d:  # same source as the sitemap's <lastmod>; the typed date is the fallback
         text = re.sub(r'"dateModified": "\d{4}-\d{2}-\d{2}"', f'"dateModified": "{d}"', text)
-    text = text.replace("<!-- @header -->", inc["header"]).replace("<!-- @footer -->", inc["footer"])
+    text = text.replace("<!-- @header -->", nav_current(inc["header"], path)).replace("<!-- @footer -->", inc["footer"])
     if is_gwa_chapter(path):
         text = inject_gwa_next_step(text, inc["go-with-ai-next-step"])
     text = text.replace("<!-- @script -->", SCRIPT)
