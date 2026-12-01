@@ -3,8 +3,9 @@
 
 Pages are plain HTML with a few markers that this script fills in:
   <!-- @header --> / <!-- @footer -->     the shared _includes/*.html
-  Learn Go with AI chapter pages also get _includes/go-with-ai-next-step.html
-  (injected here; no marker in the chapter source, so a regenerate still gets it)
+  Learn Go with AI chapter pages get a reader layout, the buy card and
+  _includes/go-with-ai-next-step.html (applied here; no marker in the chapter
+  source, so a regenerate still gets them)
   <!-- @docs-start --> ... <!-- @docs-end -->  docs pages: sidebar + prev/next
   <!-- @guide-start --> ... <!-- @guide-end -->  guides/ and compare/ pages: no sidebar, no prev/next
   <!-- @script -->                         the one inline script (SCRIPT below), in the footer
@@ -809,17 +810,95 @@ def is_gwa_chapter(path):
     return len(rel.parts) == 3 and rel.parts[0] == "go-with-ai" and rel.name == "index.html"
 
 
-def inject_gwa_next_step(text, block):
-    """Place the next-step block after the chapter prev/next, before the contents list."""
-    if "gwa-next-step" in text:
-        return text
-    m = re.search(r'<nav class="gwa-allpages"', text)
-    if m:
-        return text[:m.start()] + block + "\n" + text[m.start():]
-    idx = text.rfind("</article>")
-    if idx == -1:
-        sys.exit("error: Learn Go with AI chapter has no </article> to attach the next-step block to")
-    return text[:idx] + block + "\n" + text[idx:]
+def split_gwa_h1(text):
+    """Visually separate a chapter or appendix number from the title.
+
+    The heading text is unchanged; only spans are added so the number can
+    sit above the title. Headings such as Introduction are left as they are.
+    """
+    def repl(m):
+        inner = m.group(1)
+        if "gwa-chap-num" in inner:
+            return m.group(0)
+        raw = re.sub(r"<[^>]+>", "", inner)
+        raw = html.unescape(raw).replace("\xa0", " ").strip()
+        mm = re.match(r"^(Chapter \d+|Appendix [A-Z]):\s*(.+)$", raw)
+        if not mm:
+            return m.group(0)
+        num, title = mm.group(1), mm.group(2)
+        return (
+            f'<h1><span class="gwa-chap-num">{html.escape(num)}</span>'
+            f'<span class="gwa-chap-colon">: </span>'
+            f'<span class="gwa-chap-title">{html.escape(title)}</span></h1>'
+        )
+    return re.sub(r"<h1>(.*?)</h1>", repl, text, count=1, flags=re.S)
+
+
+def decorate_gwa_reader(text, inc):
+    """Turn a generated chapter page into the book-reader layout.
+
+    Applied at build time so a regenerate of the chapter HTML still gets
+    the sidebar contents, Back to book link, buy card and Bogie block.
+    Chapter body text is not edited.
+    """
+    def body_tag(m):
+        attrs = m.group(1)
+        if "gwa-reader" in attrs:
+            return m.group(0)
+        if 'class="' in attrs:
+            return "<body" + attrs.replace('class="', 'class="gwa-reader ', 1) + ">"
+        return '<body class="gwa-reader"' + attrs + ">"
+
+    text, n = re.subn(r"<body([^>]*)>", body_tag, text, count=1)
+    if n != 1:
+        sys.exit("error: Learn Go with AI chapter has no <body> to mark as the reader")
+
+    toc_m = re.search(r'<nav class="gwa-allpages"[^>]*>.*?</nav>', text, re.S)
+    if not toc_m:
+        sys.exit("error: Learn Go with AI chapter has no contents list (gwa-allpages)")
+    toc = re.sub(
+        r'<p class="onpage-h">.*?</p>',
+        '<p class="onpage-h">Contents</p>',
+        toc_m.group(0),
+        count=1,
+        flags=re.S,
+    )
+    text = text[:toc_m.start()] + text[toc_m.end():]
+    text = re.sub(r"\s+(</article>)", r"\n\1", text, count=1)
+
+    if "gwa-reader-shell" not in text:
+        side = (
+            '<div class="gwa-reader-shell">\n'
+            '<aside class="gwa-reader-side">\n'
+            '<a class="gwa-back" href="/go-with-ai/">Back to book</a>\n'
+            f'<div class="gwa-toc-wide">{toc}</div>\n'
+            '<details class="gwa-toc-drawer">\n'
+            "<summary>Contents</summary>\n"
+            f"{toc}\n"
+            "</details>\n"
+            "</aside>\n"
+            '<div class="measure gwa-reader-main">\n'
+        )
+        if '<div class="measure">' not in text:
+            sys.exit("error: Learn Go with AI chapter has no <div class=\"measure\"> to wrap as the reader")
+        text = text.replace('<div class="measure">', side, 1)
+        text, n = re.subn(r"</article>\s*</div>", "</article>\n</div>\n</div>", text, count=1)
+        if n != 1:
+            sys.exit("error: Learn Go with AI chapter has no closing measure div after </article>")
+
+    text = split_gwa_h1(text)
+
+    if "gwa-buy-card" not in text:
+        idx = text.rfind("</article>")
+        if idx == -1:
+            sys.exit("error: Learn Go with AI chapter has no </article> to attach the buy card to")
+        text = text[:idx] + inc["go-with-ai-buy-card"] + "\n" + text[idx:]
+    if "gwa-next-step" not in text:
+        idx = text.rfind("</article>")
+        if idx == -1:
+            sys.exit("error: Learn Go with AI chapter has no </article> to attach the next-step block to")
+        text = text[:idx] + inc["go-with-ai-next-step"] + "\n" + text[idx:]
+    return text
 
 
 def nav_current(header, path):
@@ -848,9 +927,13 @@ def render(path, text, inc, version, supporters=""):
     d = git_date(path.relative_to(ROOT))
     if d:  # same source as the sitemap's <lastmod>; the typed date is the fallback
         text = re.sub(r'"dateModified": "\d{4}-\d{2}-\d{2}"', f'"dateModified": "{d}"', text)
-    text = text.replace("<!-- @header -->", nav_current(inc["header"], path)).replace("<!-- @footer -->", inc["footer"])
     if is_gwa_chapter(path):
-        text = inject_gwa_next_step(text, inc["go-with-ai-next-step"])
+        # Hide the site header on chapter pages; the reader sidebar has Back to book.
+        text = text.replace("<!-- @header -->", "")
+        text = text.replace("<!-- @footer -->", inc["footer"])
+        text = decorate_gwa_reader(text, inc)
+    else:
+        text = text.replace("<!-- @header -->", nav_current(inc["header"], path)).replace("<!-- @footer -->", inc["footer"])
     text = text.replace("<!-- @script -->", SCRIPT)
     if path.name == "index.html":
         text = text.replace("<!-- @supporters -->", supporters)
@@ -1153,7 +1236,7 @@ def main():
         sys.exit("error: index.html is missing <!-- @supporters -->")
     supporters = supporters_markup(load_sponsors())
     inc = {n: (ROOT / "_includes" / f"{n}.html").read_text().rstrip("\n")
-           for n in ("header", "footer", "go-with-ai-next-step")}
+           for n in ("header", "footer", "go-with-ai-next-step", "go-with-ai-buy-card")}
     for slug, _ in GUIDES:
         if not (ROOT / "guides" / f"{slug}.html").is_file():
             sys.exit(f"error: GUIDES lists guides/{slug}.html, which does not exist")
@@ -1178,8 +1261,23 @@ def main():
             if is_gwa_chapter(src):
                 if "gwa-next-step" not in out or 'href="/book.html"' not in out:
                     sys.exit(f"error: {rel}: missing the Bogie next-step block")
-            elif rel == Path("go-with-ai/index.html") and "gwa-next-step" in out:
-                sys.exit(f"error: {rel}: the next-step block belongs on chapter pages, not the table of contents")
+                if "gwa-buy-card" not in out or "Enjoying it?" not in out:
+                    sys.exit(f"error: {rel}: missing the paperback/Kindle buy card")
+                if out.find("gwa-buy-card") > out.find("gwa-next-step"):
+                    sys.exit(f"error: {rel}: the buy card must come before the Bogie next-step block")
+                if 'class="gwa-reader"' not in out or "Back to book" not in out or "gwa-reader-side" not in out:
+                    sys.exit(f"error: {rel}: missing the book-reader layout")
+                if 'class="topnav"' in out:
+                    sys.exit(f"error: {rel}: the site header should not be on chapter pages")
+                if "amazon.com/dp/B0HSW3G1MX" not in out or "amazon.com/dp/B0H4WZNZ92" not in out:
+                    sys.exit(f"error: {rel}: buy card is missing the Amazon paperback or Kindle link")
+            elif rel == Path("go-with-ai/index.html"):
+                if "gwa-next-step" in out:
+                    sys.exit(f"error: {rel}: the next-step block belongs on chapter pages, not the table of contents")
+                if "gwa-cover-card" not in out:
+                    sys.exit(f"error: {rel}: missing the Get the book cover cards")
+                if "gwa-download" in out or "Get the free PDF" in out or "Get the free EPUB" in out:
+                    sys.exit(f"error: {rel}: free EPUB/PDF download buttons must not be on the page")
             dst.write_text(out)
             if rel.parts[0] in ("docs", "guides", "compare"):
                 m = re.search(r"<article>.*?</article>", out, re.S)
