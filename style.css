@@ -507,7 +507,7 @@ a.pill { text-decoration: none; color: inherit; }
 .gwa-soon { display: inline-block; font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1.5px solid var(--line); border-radius: 999px; padding: 1px 10px; margin-left: 4px; }
 .gwa-faq h3 { margin: 22px 0 6px; font-size: 19px; }
 .gwa-landing .book-buy { display: flex; flex-wrap: wrap; gap: 10px; }
-.gwa-landing .book-hero-cover {
+.book-hero-cover {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -515,17 +515,17 @@ a.pill { text-decoration: none; color: inherit; }
   min-width: 0;
   max-width: 280px;
 }
-.gwa-landing .book-hero-cover .book-buy {
+.book-hero-cover .book-buy {
   margin-top: 0;
   flex-direction: column;
   align-items: stretch;
 }
-.gwa-landing .book-hero-cover .book-buy .btn {
+.book-hero-cover .book-buy .btn {
   width: 100%;
   justify-content: center;
 }
 @media (max-width: 800px) {
-  .gwa-landing .book-hero-cover { max-width: 220px; }
+  .book-hero-cover { max-width: 220px; }
 }
 .keep-tips { margin: 20px 0; }
 .gwa-signoff { text-align: right; font-style: italic; }
