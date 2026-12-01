@@ -545,3 +545,269 @@ a.pill { text-decoration: none; color: inherit; }
   .gwa-download { padding: 20px 18px; }
   .gwa-submit { width: 100%; justify-content: center; }
 }
+
+
+/* Learn Go with AI book reader: narrow column, large type, contents
+   in a side column, site header hidden. Applied to chapter pages only. */
+body.gwa-reader > .topnav { display: none !important; }
+.gwa-reader-shell {
+  display: grid;
+  grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+  gap: 40px 56px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 28px 72px;
+  align-items: start;
+}
+.gwa-reader-side,
+.gwa-reader-main,
+.gwa-reader-shell { min-width: 0; }
+.gwa-reader-side {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+.gwa-back {
+  display: inline-block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  margin: 0 0 18px;
+}
+.gwa-back:hover { color: var(--rust); text-decoration: underline; text-underline-offset: 3px; }
+.gwa-toc-drawer { margin: 0; }
+.gwa-toc-drawer summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  list-style: none;
+}
+.gwa-toc-drawer summary::-webkit-details-marker { display: none; }
+.gwa-reader-side .gwa-allpages { margin-top: 0; }
+.gwa-reader-side .gwa-contents {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.gwa-reader-side .gwa-contents li { margin: 0; padding: 0; }
+.gwa-reader-side .gwa-contents a {
+  display: block;
+  padding: 5px 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-decoration: none;
+  color: var(--ink-2);
+  border-left: 2px solid transparent;
+  max-width: none;
+}
+.gwa-reader-side .gwa-contents a:hover { color: var(--rust); }
+.gwa-reader-side .gwa-contents a[aria-current="page"] {
+  font-weight: 700;
+  color: var(--ink);
+  border-left-color: var(--rust);
+  background: var(--paper-2);
+}
+.gwa-reader-main { max-width: 38em; margin: 0 auto; }
+.measure.gwa-reader-main { max-width: 38em; margin: 0 auto; padding: 0; }
+.gwa-toc-wide { display: block; }
+.gwa-toc-drawer { display: none; }
+body.gwa-reader .gwa-reader-main pre,
+body.gwa-reader .gwa-reader-main .codewrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+body.gwa-reader .gwa-reader-main pre code { display: block; width: max-content; max-width: none; }
+body.gwa-reader .gwa-chapter > h1 {
+  font-family: var(--sans);
+  font-weight: 700;
+  text-transform: none;
+  font-size: clamp(1.85rem, 4.2vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 22px;
+}
+.gwa-chap-num {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rust);
+  margin: 0 0 10px;
+}
+.gwa-chap-colon {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.gwa-chap-title { display: block; }
+body.gwa-reader .gwa-reader-main p,
+body.gwa-reader .gwa-reader-main li {
+  font-size: 19px;
+  line-height: 1.7;
+  max-width: none;
+}
+body.gwa-reader .gwa-reader-main .gwa-summary,
+body.gwa-reader .gwa-reader-main .gwa-summary li { font-size: 17.5px; line-height: 1.6; }
+body.gwa-reader .gwa-reader-main .gwa-onpage li,
+body.gwa-reader .gwa-reader-main .chapter-nav li { font-size: 15.5px; }
+body.gwa-reader .gwa-reader-main h2 {
+  font-family: var(--sans);
+  font-weight: 700;
+  text-transform: none;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin: 2.1em 0 0.6em;
+}
+body.gwa-reader .gwa-reader-main h3 {
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin: 1.7em 0 0.45em;
+}
+body.gwa-reader .gwa-reader-main pre,
+body.gwa-reader .gwa-reader-main .table-wrap,
+body.gwa-reader .gwa-reader-main img,
+body.gwa-reader .gwa-reader-main .book-figure {
+  max-width: 100%;
+}
+body.gwa-reader .gwa-reader-main .guide-nav { margin-top: 48px; }
+.gwa-buy-card {
+  margin: 36px 0 0;
+  padding: 22px 24px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+}
+.gwa-buy-card-h {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 16px;
+  max-width: none;
+}
+.gwa-buy-card-formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+.gwa-buy-card-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 2px;
+}
+.gwa-buy-card-price {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.gwa-buy-card .btn { text-decoration: none; color: var(--on-ink); }
+@media (min-width: 901px) {
+  .gwa-toc-drawer summary { display: none; }
+  .gwa-toc-drawer .gwa-allpages { display: block; }
+}
+@media (max-width: 900px) {
+  .gwa-reader-shell {
+    display: block;
+    padding: 20px 18px 56px;
+  }
+  .gwa-reader-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin: 0 0 28px;
+  }
+  .gwa-toc-wide { display: none; }
+  .gwa-toc-drawer { display: block; }
+  .gwa-toc-drawer {
+    border: 1.5px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper-2);
+    padding: 10px 14px;
+  }
+  .gwa-toc-drawer .gwa-allpages { margin-top: 10px; }
+  .gwa-reader-main,
+  .measure.gwa-reader-main { max-width: none; padding: 0; }
+}
+@media (max-width: 600px) {
+  .gwa-buy-card { padding: 18px 16px; }
+  .gwa-buy-card-formats { grid-template-columns: 1fr; }
+  .gwa-buy-card .btn,
+  body.gwa-reader .gwa-next-step-links .btn { width: 100%; justify-content: center; }
+  body.gwa-reader .gwa-reader-main p,
+  body.gwa-reader .gwa-reader-main li { font-size: 18px; }
+}
+
+/* Get the book: cover cards on the Learn Go with AI index. */
+.gwa-cover-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 16px 0 8px;
+  padding: 0;
+  list-style: none;
+  max-width: 54rem;
+}
+.gwa-cover-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 18px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+}
+.gwa-cover-card .cover {
+  width: 100%;
+  max-width: 180px;
+  height: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  display: block;
+  background: var(--paper-2);
+}
+.gwa-cover-format {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.gwa-cover-price {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.2;
+}
+.gwa-cover-card .btn { margin-top: 6px; text-decoration: none; }
+.gwa-cover-card .btn-primary { color: var(--on-ink); }
+.gwa-buy-alt { margin: 14px 0 0; font-size: 16px; }
+@media (max-width: 700px) {
+  .gwa-cover-cards { grid-template-columns: 1fr; }
+  .gwa-cover-card { flex-direction: row; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+  .gwa-cover-card .cover { max-width: 110px; }
+  .gwa-cover-card .gwa-cover-meta { flex: 1 1 160px; min-width: 0; }
+  .gwa-cover-card .btn { width: 100%; justify-content: center; }
+}
