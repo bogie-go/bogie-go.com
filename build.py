@@ -75,6 +75,7 @@ GUIDES = [
     ("build-a-backend-for-your-app", "How to build a simple backend for your app"),
     ("go-rest-api-postgres", "Build a REST API with Go and Postgres"),
     ("automate-file-tasks-with-go", "Automate file tasks with a small Go program"),
+    ("websocket-in-go", "WebSocket in Go: build a small chat server"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
