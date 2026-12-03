@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go WebSocket Example: A Small Chat Server for Beginners</title>
+<meta name="description" content="Build a chat room in Go with the coder/websocket library: a server, a browser page and a test, with the real output of every step. Beginner friendly.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/websocket-in-go.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Go WebSocket Example: A Small Chat Server for Beginners">
+<meta property="og:description" content="Build a chat room in Go with the coder/websocket library: a server, a browser page and a test, with the real output of every step. Beginner friendly.">
+<meta property="og:url" content="https://bogie-go.com/guides/websocket-in-go.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Go WebSocket Example: A Small Chat Server for Beginners">
+<meta name="twitter:description" content="Build a chat room in Go with the coder/websocket library: a server, a browser page and a test, with the real output of every step. Beginner friendly.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "WebSocket in Go: build a small chat server", "name": "Go WebSocket Example: A Small Chat Server for Beginners", "description": "Build a chat room in Go with the coder/websocket library: a server, a browser page and a test, with the real output of every step. Beginner friendly.", "url": "https://bogie-go.com/guides/websocket-in-go.html", "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang websocket, go websocket example, websocket server go, go chat server, coder/websocket tutorial, go websocket broadcast", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/websocket-in-go.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does Go's standard library have WebSockets?", "acceptedAnswer": {"@type": "Answer", "text": "Not in the standard library itself. net/http can serve the page and start the connection, but the WebSocket protocol needs a package. golang.org/x/net/websocket exists, but its own documentation says it lacks features found in github.com/gorilla/websocket and github.com/coder/websocket, so for new code use one of those two."}}, {"@type": "Question", "name": "Which Go WebSocket library should I use?", "acceptedAnswer": {"@type": "Answer", "text": "This guide uses github.com/coder/websocket. Its calls take a context.Context like the rest of modern Go, it is actively maintained, and it checks the Origin header for you. github.com/gorilla/websocket is older, widely used and also works; if your project already uses it, there is no need to switch."}}, {"@type": "Question", "name": "Why does my WebSocket connection get a 403 error?", "acceptedAnswer": {"@type": "Answer", "text": "The server checks which site the browser page came from, and refuses a page from a different host. A page served from the same address as the WebSocket, like this guide's, is allowed. If your page is on another host, list it in the OriginPatterns option of websocket.Accept instead of turning the check off."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "WebSocket in Go", "item": "https://bogie-go.com/guides/websocket-in-go.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>WebSocket in Go: build a small chat server</h1>
+<p>A normal web page asks, and the server answers. A WebSocket is different: the browser opens a connection once, and then either side can send a message whenever it likes. That is how a chat room, a live counter or a "someone just joined" notice reaches every open tab without refreshing. In this guide you build a small chat room in Go: a server of about 100 lines, a web page that talks to it, and a test. Open it in two tabs, and what you type in one shows up in both.</p>
+
+<h2>What you need</h2>
+<p>Go, version 1.23 or newer (the library below needs it), and a web browser. If you have not installed Go yet, <a href="/go-with-ai/learn-to-code-with-ai/">Chapter 1 of the free Learn Go with AI book</a> walks through it, with an AI assistant to help. Every command and output on this page was captured from a real run with Go 1.27.3 and github.com/coder/websocket v1.8.15 on Linux. The chat page was also checked in Chrome. It is a learning project, not something to put on the internet as it is; the last section lists what is missing.</p>
+
+<h2>Which library, and why</h2>
+<p>Go's standard library does not include a WebSocket package, so you add one. There are three you will find in search results:</p>
+<ul>
+  <li><strong><code>github.com/coder/websocket</code></strong> is the one used here. Its calls take a <code>context.Context</code> like the rest of modern Go, it checks the browser's <code>Origin</code> header for you, and a connection can be written to from several goroutines at once. It is maintained by Coder; it used to be called <code>nhooyr.io/websocket</code>.</li>
+  <li><strong><code>github.com/gorilla/websocket</code></strong> is older and very widely used, and most older tutorials use it. It still works; if a project already uses it, keep it.</li>
+  <li><strong><code>golang.org/x/net/websocket</code></strong> shows up in short examples. Its own documentation says it lacks features found in the other two, so skip it for new code.</li>
+</ul>
+
+<h2>Step 1: Create the project</h2>
+<pre><code class="language-sh">mkdir chat
+cd chat
+go mod init chat
+go get github.com/coder/websocket</code></pre>
+<pre><code>go: creating new go.mod: module chat
+go: added github.com/coder/websocket v1.8.15</code></pre>
+
+<h2>Step 2: Write the server</h2>
+<p>Create <code>main.go</code> with this in it:</p>
+<pre><code class="language-go">// chat is a tiny chat room: browsers connect over a WebSocket,
+// and every message is sent to everyone who is connected.
+package main
+
+import (
+	"context"
+	_ "embed"
+	"fmt"
+	"log"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+//go:embed index.html
+var page []byte
+
+// room remembers who is connected. The mutex keeps the map safe,
+// because every connection runs in its own goroutine.
+type room struct {
+	mu      sync.Mutex
+	clients map[*websocket.Conn]int // connection -&gt; guest number
+	last    int
+}
+
+func (r *room) add(c *websocket.Conn) (id, online int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.last++
+	r.clients[c] = r.last
+	return r.last, len(r.clients)
+}
+
+func (r *room) remove(c *websocket.Conn) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.clients, c)
+	return len(r.clients)
+}
+
+// broadcast sends text to everyone in the room.
+func (r *room) broadcast(text string) {
+	// Copy the list so we do not hold the lock while writing.
+	r.mu.Lock()
+	conns := make([]*websocket.Conn, 0, len(r.clients))
+	for c := range r.clients {
+		conns = append(conns, c)
+	}
+	r.mu.Unlock()
+
+	for _, c := range conns {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := c.Write(ctx, websocket.MessageText, []byte(text))
+		cancel()
+		if err != nil {
+			log.Println("write:", err) // that client's own handler will clean up
+		}
+	}
+}
+
+// handle serves one connected browser for as long as it stays connected.
+func (r *room) handle(w http.ResponseWriter, req *http.Request) {
+	c, err := websocket.Accept(w, req, nil)
+	if err != nil {
+		log.Println("accept:", err)
+		return
+	}
+	defer c.CloseNow()
+
+	ctx := context.Background()
+
+	id, online := r.add(c)
+	log.Printf("guest %d joined (%d online)", id, online)
+	r.broadcast(fmt.Sprintf("guest %d joined (%d online)", id, online))
+
+	for {
+		_, msg, err := c.Read(ctx)
+		if err != nil {
+			break // the browser went away, or sent something invalid
+		}
+		r.broadcast(fmt.Sprintf("guest %d: %s", id, msg))
+	}
+
+	online = r.remove(c)
+	log.Printf("guest %d left (%d online)", id, online)
+	r.broadcast(fmt.Sprintf("guest %d left (%d online)", id, online))
+}
+
+func newMux() http.Handler {
+	r := &amp;room{clients: map[*websocket.Conn]int{}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ws", r.handle)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+	})
+	return mux
+}
+
+func main() {
+	log.SetFlags(0)
+	log.Println("listening on http://localhost:8080")
+	log.Fatal(http.ListenAndServe("localhost:8080", newMux()))
+}</code></pre>
+<p>Read it from the top:</p>
+<ul>
+  <li><code>room</code> remembers who is connected. Each browser gets its own goroutine (Go starts one per request), and they all share the <code>clients</code> map, so a <code>sync.Mutex</code> guards it. <a href="/go-with-ai/go-goroutines-race-detector/">Chapter 7 of Learn Go with AI</a> shows what goes wrong without one.</li>
+  <li><code>websocket.Accept</code> turns the browser's request into a WebSocket connection. It also refuses pages that come from a different host, which is a protection you want.</li>
+  <li><code>handle</code> is the whole life of one visitor: join, then a loop that waits for a message with <code>c.Read</code> and sends it to everyone. When the browser closes the tab, <code>Read</code> returns an error, the loop ends, and the visitor is removed.</li>
+  <li><code>broadcast</code> copies the list of connections while holding the lock, then writes to each one outside it, so a slow visitor cannot freeze the map. Each write has a 2 second limit.</li>
+  <li><code>go:embed</code> puts <code>index.html</code> into the program, so there is one thing to run.</li>
+</ul>
+
+<h2>Step 3: Write the page</h2>
+<p>Create <code>index.html</code> in the same folder:</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Go chat&lt;/title&gt;
+&lt;h1&gt;Go chat&lt;/h1&gt;
+&lt;ul id="log"&gt;&lt;/ul&gt;
+&lt;form id="form"&gt;
+  &lt;input id="text" autocomplete="off" autofocus&gt;
+  &lt;button&gt;Send&lt;/button&gt;
+&lt;/form&gt;
+&lt;script&gt;
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const text = document.getElementById("text");
+
+  const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+  const socket = new WebSocket(scheme + location.host + "/ws");
+
+  function show(message) {
+    const li = document.createElement("li");
+    li.textContent = message; // textContent, never innerHTML
+    log.appendChild(li);
+  }
+
+  socket.onopen = () =&gt; show("connected");
+  socket.onclose = () =&gt; show("disconnected");
+  socket.onmessage = (event) =&gt; show(event.data);
+
+  form.onsubmit = (event) =&gt; {
+    event.preventDefault();
+    if (text.value !== "" &amp;&amp; socket.readyState === WebSocket.OPEN) {
+      socket.send(text.value);
+      text.value = "";
+    }
+  };
+&lt;/script&gt;</code></pre>
+<p>Browsers already know WebSockets, so the page needs no library. <code>new WebSocket(...)</code> opens the connection, <code>onmessage</code> runs for every message the server sends, and <code>socket.send</code> sends one. The page uses <code>textContent</code>, not <code>innerHTML</code>, so a message such as <code>&lt;b&gt;hi&lt;/b&gt;</code> is shown as text and never run as HTML.</p>
+
+<h2>Step 4: Run it and open two tabs</h2>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>listening on http://localhost:8080</code></pre>
+<p>Open <a href="http://localhost:8080">http://localhost:8080</a> in two browser tabs and type in one of them. To capture a real run without clicking, one Chrome tab was the first visitor, and a small script stood in for the second tab: it joined, sent "hi from node" and left. Meanwhile "hello from chrome" was typed into the Chrome tab. This is what the Chrome page showed:</p>
+<pre><code>connected
+guest 1 joined (1 online)
+guest 2 joined (2 online)
+guest 2: hi from node
+guest 1: hello from chrome
+guest 2 left (1 online)</code></pre>
+<p>And this is the server's log for the same run:</p>
+<pre><code>listening on http://localhost:8080
+guest 1 joined (1 online)
+guest 2 joined (2 online)
+guest 2 left (1 online)</code></pre>
+<p>Your numbers start at 1 each time you restart the server. The "online" count is the live counter: it goes up when a tab opens and down when it closes. Stop the server with Ctrl+C when you are done.</p>
+
+<h2>Step 5: Add a test</h2>
+<p>You do not need two browsers to check this. Go's <code>httptest</code> package starts a real server on a free port, and the same library can connect to it as a client. Create <code>main_test.go</code>:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// dial connects to the test server's /ws address.
+func dial(t *testing.T, ctx context.Context, srv *httptest.Server) *websocket.Conn {
+	t.Helper()
+	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
+	c, _, err := websocket.Dial(ctx, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.CloseNow() })
+	return c
+}
+
+// next reads one message and fails the test if it is not the one we expect.
+func next(t *testing.T, ctx context.Context, c *websocket.Conn, want string) {
+	t.Helper()
+	_, msg, err := c.Read(ctx)
+	if err != nil {
+		t.Fatalf("waiting for %q: %v", want, err)
+	}
+	if string(msg) != want {
+		t.Fatalf("got %q, want %q", msg, want)
+	}
+}
+
+func TestMessageReachesEveryone(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	a := dial(t, ctx, srv)
+	next(t, ctx, a, "guest 1 joined (1 online)")
+
+	b := dial(t, ctx, srv)
+	next(t, ctx, a, "guest 2 joined (2 online)")
+	next(t, ctx, b, "guest 2 joined (2 online)")
+
+	if err := b.Write(ctx, websocket.MessageText, []byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	next(t, ctx, a, "guest 2: hello")
+	next(t, ctx, b, "guest 2: hello") // the sender sees its own message too
+}
+
+func TestLeavingIsAnnounced(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	a := dial(t, ctx, srv)
+	next(t, ctx, a, "guest 1 joined (1 online)")
+	b := dial(t, ctx, srv)
+	next(t, ctx, a, "guest 2 joined (2 online)")
+
+	b.Close(websocket.StatusNormalClosure, "bye")
+	next(t, ctx, a, "guest 2 left (1 online)")
+}</code></pre>
+<p>Run it:</p>
+<pre><code>$ go test -v ./...
+=== RUN   TestMessageReachesEveryone
+2026/12/02 09:01:04 guest 1 joined (1 online)
+2026/12/02 09:01:04 guest 2 joined (2 online)
+2026/12/02 09:01:04 guest 2 left (1 online)
+--- PASS: TestMessageReachesEveryone (0.01s)
+2026/12/02 09:01:04 guest 1 left (0 online)
+=== RUN   TestLeavingIsAnnounced
+2026/12/02 09:01:04 guest 1 joined (1 online)
+2026/12/02 09:01:04 guest 2 joined (2 online)
+2026/12/02 09:01:04 guest 2 left (1 online)
+--- PASS: TestLeavingIsAnnounced (0.00s)
+2026/12/02 09:01:04 guest 1 left (0 online)
+PASS
+ok  	chat	0.013s</code></pre>
+<p>The log lines come from the server code running inside the test; their order can differ from run to run, because two goroutines are logging. The <code>PASS</code> lines are what matters. If you have a C compiler installed, <code>go test -race ./...</code> is worth running too: it passed here, and it is the tool that would catch a missing lock.</p>
+
+<h2>When it does not work</h2>
+<ul>
+  <li><strong>Opening <code>/ws</code> in the address bar shows an error.</strong> That is expected. A plain page load is not a WebSocket request, so the server answers with status 426 Upgrade Required and logs <code>Connection header "" does not contain Upgrade</code>. Use the page at <code>/</code>.</li>
+  <li><strong>403 Forbidden.</strong> The page and the WebSocket must come from the same host. A request that claims to come from another site is refused. With <code>curl</code> and an <code>Origin</code> of <code>http://evil.example</code>, the server answered <code>request Origin "evil.example" is not authorized for Host "localhost:8080"</code>. To allow a different site, add it to <code>OriginPatterns</code> in the options you pass to <code>websocket.Accept</code>.</li>
+  <li><strong>The page says "disconnected".</strong> The server stopped, or the connection dropped. The page does not reconnect on its own; reload it.</li>
+</ul>
+
+<h2>What this chat does not do yet</h2>
+<p>This is the smallest version that works, so it leaves things out that a real chat needs:</p>
+<ul>
+  <li>No names or sign-in: everyone is "guest N".</li>
+  <li>No history: someone who joins late sees only new messages.</li>
+  <li>A 32 KB limit per message (the library's default). A bigger message makes <code>Read</code> fail, and the visitor is dropped.</li>
+  <li>It broadcasts to each visitor one after another. For a handful of people that is fine; a large room would give each visitor a queue of their own.</li>
+  <li>Plain <code>ws://</code> on localhost. On a real site you serve the page over HTTPS, and the page then uses <code>wss://</code>, which the page's one-line scheme check already handles.</li>
+</ul>
+<p>Good next steps that stay inside this program: add a name field and send JSON instead of plain text (<code>encoding/json</code> is covered in <a href="/go-with-ai/go-structs-methods-errors/">Chapter 4 of Learn Go with AI</a>), keep the last 20 messages in a slice and send them to new visitors, or drop the chat and use the same loop for a live counter or a "build finished" notice. For how a server like this is structured as a web program, <a href="/go-with-ai/go-web-api-net-http/">Chapter 6</a> covers <code>net/http</code> from scratch.</p>
+<p>A word on Bogie: Bogie generates JSON REST APIs, not WebSocket servers. This guide is plain Go that you can use in any project.</p>
+
+<h2>FAQ</h2>
+<h3>Does Go's standard library have WebSockets?</h3>
+<p>Not in the standard library itself. net/http can serve the page and start the connection, but the WebSocket protocol needs a package. golang.org/x/net/websocket exists, but its own documentation says it lacks features found in github.com/gorilla/websocket and github.com/coder/websocket, so for new code use one of those two.</p>
+<h3>Which Go WebSocket library should I use?</h3>
+<p>This guide uses github.com/coder/websocket. Its calls take a context.Context like the rest of modern Go, it is actively maintained, and it checks the Origin header for you. github.com/gorilla/websocket is older, widely used and also works; if your project already uses it, there is no need to switch.</p>
+<h3>Why does my WebSocket connection get a 403 error?</h3>
+<p>The server checks which site the browser page came from, and refuses a page from a different host. A page served from the same address as the WebSocket, like this guide's, is allowed. If your page is on another host, list it in the OriginPatterns option of websocket.Accept instead of turning the check off.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A small, tested Go chat room: a server that keeps track of who is connected, a web page that connects with a WebSocket, and a test that proves messages reach everyone.</p>
+<p>Learn the Go behind it in the free <a href="/go-with-ai/">Learn Go with AI</a> book. Want a smaller everyday program first? Try <a href="/guides/automate-file-tasks-with-go.html">automating file tasks with Go</a>. Ready to build a backend? Try the <a href="/guides/go-rest-api-postgres.html">REST API guide</a> or the <a href="/book.html">Bogie book</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+</body>
+</html>
