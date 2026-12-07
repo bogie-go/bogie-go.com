@@ -301,7 +301,7 @@ $ curl localhost:8080/products
 {"products":[{"id":1,"name":"Blue mug","price_cents":1250,"created_at":"2026-10-31T14:25:46.054672+07:00","updated_at":"2026-10-31T14:25:46.054672+07:00"}]}</code></pre>
 <p>That output was captured from a real Bogie v0.6.8 app; the ids, timestamps and request ids will differ on yours.</p>
 
-<p>That's a working API: a migration, typed queries, validation, a controller and tests, all in plain Go you can read and change. Next, add your own fields with <code>bogie g scaffold</code>, or see the <a href="/docs/">guides</a> for what each piece does.</p>
+<p>That's a working API: a migration, typed queries, validation, a controller and tests, all in plain Go you can read and change. Next, add your own fields with <code>bogie g scaffold</code>, or see the <a href="/docs/">guides</a> for what each piece does. For a slower, step-by-step version of this first resource, with the Gin, pgx, sqlc and goose pieces explained, read <a href="/guides/go-rest-api-postgres.html">Build a REST API with Go and Postgres</a>.</p>
 <p>Want the full walkthrough from zero to production? Read <a href="/book.html"><em>Bogie: How to Go from Zero to Production</em></a>, or start with the <a href="/free-chapters.html">free chapters</a>.</p>
 </article>
 <!-- @docs-end -->
