@@ -1,6 +1,6 @@
 # Bogie
 
-> A Go API service, from zero to production. Bogie is a command-line tool that scaffolds an API-only, Postgres-only Go service with generators (new, g scaffold, g model, g controller, g job, g seed, g authentication, g policy, g config) that also wire the code in, and model:sync to carry a hand-written migration into the model, queries, store and factory. It builds on Gin, sqlc with pgx, goose, River (opt-in) and Kamal, and generated apps test with Ginkgo and Gomega. Generated apps never import Bogie itself; the only bogie-go library they use is credentials. MIT licensed, v0.7.0. Generated apps need Go 1.26 or newer (the CLI itself builds with 1.25) and Docker with Compose v2 for the local Postgres.
+> A Go API service, from zero to production. Bogie is a command-line tool that scaffolds an API-only, Postgres-only Go service with generators (new, g scaffold, g model, g controller, g job, g seed, g authentication, g policy, g config) that also wire the code in, and model:sync to carry a hand-written migration into the model, queries, store and factory. It builds on Gin, sqlc with pgx, goose, River (opt-in) and Kamal, and generated apps test with Ginkgo and Gomega. Generated apps never import Bogie itself; the only bogie-go library they use is credentials. MIT licensed, v1.0.1. Generated apps need Go 1.26 or newer (the CLI itself builds with 1.25) and Docker with Compose v2 for the local Postgres.
 
 Install: `go install github.com/bogie-go/bogie@latest`. Then `bogie new blog && cd blog && make up && bogie db:prepare && bogie server`.
 
@@ -13,6 +13,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [How to build a simple backend for your app](https://bogie-go.com/guides/build-a-backend-for-your-app.html): a to-do app backend, a JSON API on Postgres with tests, plus a web page served from public/ that uses it.
 - [Build a REST API with Go and Postgres](https://bogie-go.com/guides/go-rest-api-postgres.html): Go web development, step by step: create a JSON REST API on Postgres with full CRUD and tests. One command starts the app, and the plain Go code is yours.
 - [Automate file tasks with a small Go program](https://bogie-go.com/guides/automate-file-tasks-with-go.html): sort a folder by file type with standard-library Go, a dry run first, and a test.
+- [WebSocket in Go: build a small chat server](https://bogie-go.com/guides/websocket-in-go.html): a chat room in about 100 lines of Go with the coder/websocket library, a browser page, and a test.
 
 ## Compare
 
