@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Go Goroutines, Mutexes and the Race Detector | Chapter 7, Learn Go with AI</title>
-<meta name="description" content="What is a data race in Go, and how do you find one? Send many requests at once, read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
+<title>Go Goroutines, Mutexes and the Race Detector | Learn Go with AI</title>
+<meta name="description" content="What is a data race in Go, and how do you find one? Read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
 <meta name="author" content="Roonglit Chareonsupkul">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/fonts.css">
@@ -12,18 +12,18 @@
 <link rel="canonical" href="https://bogie-go.com/go-with-ai/go-goroutines-race-detector/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Bogie">
-<meta property="og:title" content="Go Goroutines, Mutexes and the Race Detector | Chapter 7, Learn Go with AI">
-<meta property="og:description" content="What is a data race in Go, and how do you find one? Send many requests at once, read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
+<meta property="og:title" content="Go Goroutines, Mutexes and the Race Detector | Learn Go with AI">
+<meta property="og:description" content="What is a data race in Go, and how do you find one? Read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
 <meta property="og:url" content="https://bogie-go.com/go-with-ai/go-goroutines-race-detector/">
 <meta property="og:image" content="https://bogie-go.com/go-with-ai/cover.jpg">
 <meta property="og:image:width" content="560">
 <meta property="og:image:height" content="687">
 <meta property="og:image:alt" content="Cover of Learn Go with AI by Roonglit Chareonsupkul">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Go Goroutines, Mutexes and the Race Detector | Chapter 7, Learn Go with AI">
-<meta name="twitter:description" content="What is a data race in Go, and how do you find one? Send many requests at once, read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
+<meta name="twitter:title" content="Go Goroutines, Mutexes and the Race Detector | Learn Go with AI">
+<meta name="twitter:description" content="What is a data race in Go, and how do you find one? Read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.">
 <meta name="twitter:image" content="https://bogie-go.com/go-with-ai/cover.jpg">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Chapter 7: A Taste of Goroutines","name":"Go Goroutines, Mutexes and the Race Detector | Chapter 7, Learn Go with AI","description":"What is a data race in Go, and how do you find one? Send many requests at once, read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.","url":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/","inLanguage":"en","author":{"@type":"Person","name":"Roonglit Chareonsupkul"},"datePublished":"2026-11-25","dateModified":"2026-11-25","image":"https://bogie-go.com/go-with-ai/cover.jpg","keywords":"golang goroutines, go concurrency, go race detector","isPartOf":{"@id":"https://bogie-go.com/go-with-ai/#book"},"mainEntityOfPage":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bogie","item":{"@type":"WebPage","@id":"https://bogie-go.com/","name":"Bogie"}},{"@type":"ListItem","position":2,"name":"Learn Go with AI","item":{"@type":"WebPage","@id":"https://bogie-go.com/go-with-ai/","name":"Learn Go with AI"}},{"@type":"ListItem","position":3,"name":"Chapter 7: A Taste of Goroutines","item":{"@type":"WebPage","@id":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/","name":"Chapter 7: A Taste of Goroutines"}}],"@id":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/#breadcrumb"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Chapter 7: A Taste of Goroutines","name":"Go Goroutines, Mutexes and the Race Detector | Learn Go with AI","description":"What is a data race in Go, and how do you find one? Read a race detector report, fix it with a mutex, and build a concurrent import with goroutines.","url":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/","inLanguage":"en","author":{"@type":"Person","name":"Roonglit Chareonsupkul"},"datePublished":"2026-11-25","dateModified":"2026-11-25","image":"https://bogie-go.com/go-with-ai/cover.jpg","keywords":"golang goroutines, go concurrency, go race detector","isPartOf":{"@id":"https://bogie-go.com/go-with-ai/#book"},"mainEntityOfPage":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bogie","item":{"@type":"WebPage","@id":"https://bogie-go.com/","name":"Bogie"}},{"@type":"ListItem","position":2,"name":"Learn Go with AI","item":{"@type":"WebPage","@id":"https://bogie-go.com/go-with-ai/","name":"Learn Go with AI"}},{"@type":"ListItem","position":3,"name":"Chapter 7: A Taste of Goroutines","item":{"@type":"WebPage","@id":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/","name":"Chapter 7: A Taste of Goroutines"}}],"@id":"https://bogie-go.com/go-with-ai/go-goroutines-race-detector/#breadcrumb"}]}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
 <script>
@@ -503,6 +503,7 @@ func TestSpending(t *testing.T) {
 <p>In this chapter, you saw a bug that only appears when things happen at the same time, found it with the race detector, and had the AI fix it with a mutex. Then you ran a whole SURE loop with the book stepping back, and used goroutines and a channel to read files at the same time.</p>
 <p>Look back at the whole book. You started with a program that printed one line, and you finished with a tested, concurrent web API, organized into packages, saving to a file, with one command that checks it all. Along the way, the AI went from tutor to pair to implementer. One thing never changed: <strong>you</strong> decided what “done” meant, and you were sure you could explain every line you kept. That’s the SURE loop, and it works the same in any language and with any AI.</p>
 <h3 id="what-to-learn-next">What to learn next<a class="anchor" href="#what-to-learn-next" aria-label="Link to this section"></a></h3>
+<p>Want a smaller everyday program first? <a href="/guides/automate-file-tasks-with-go.html">Automate file tasks with a small Go program</a>.</p>
 <p>You’ve had a taste of Go. Here are good next steps, in roughly this order:</p>
 <ul>
 <li><strong><code>context</code></strong>, the standard way to cancel work and set deadlines, for example to stop handling a request when the client hangs up.</li>
