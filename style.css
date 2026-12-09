@@ -545,6 +545,28 @@ a.pill { text-decoration: none; color: inherit; }
 @media (max-width: 800px) {
   .book-hero-cover { max-width: 220px; }
 }
+/* Book page: the single "Get the book on Amazon" button under the cover is now
+   two buttons, Kindle $4.99 and Paperback $24.99, kept within the cover's width
+   (280px on desktop, 220px below 800px) so they never run into the text beside
+   the cover. They sit side by side on desktop; below 800px, where the cover
+   column is 220px, they stack as full-width buttons. */
+.book-format-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.book-hero-cover .book-buy .book-format-btns .btn {
+  flex: 1 1 auto;
+  width: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .book-hero-cover .book-buy .book-format-btns .btn {
+    flex-basis: 100%;
+    padding-inline: 26px;
+  }
+}
 .keep-tips { margin: 20px 0; }
 .gwa-signoff { text-align: right; font-style: italic; }
 .book-sample .footnotes { margin-top: 32px; font-size: 15px; }
