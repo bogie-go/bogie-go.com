@@ -428,6 +428,24 @@ a.pill { text-decoration: none; color: inherit; }
   padding-top: 24px;
   border-top: 3px solid var(--ink);
 }
+/* free-chapters.html: sections inside a sample chapter are h3 and their
+   subsections h4, under the h2 chapter titles. Same look as before, when the
+   sections were h2 (.measure h2) and the subsections h3 (.measure h3). */
+.book-sample .sample-chapter h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1;
+  text-transform: uppercase;
+  margin: 48px 0 14px;
+}
+.book-sample .sample-chapter h4 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 32px 0 10px;
+}
+.book-sample .sample-chapter h4 { position: relative; }
+.sample-chapter h4:hover > .anchor { opacity: 1; }
 .book-figure { margin: 24px 0; max-width: 54rem; }
 .book-figure img {
   width: 100%;
