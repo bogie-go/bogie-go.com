@@ -47,30 +47,30 @@
 <p>I work at a software agency, and we have many, many experts in Go. But when I asked for help setting up a project for a client, each one went a different way, and no one could say which way to go. I know that learning to code takes time. Delivering work for a client can't wait. We needed something reliable, and just enough.</p>
 <p>So for years, I coded Go with conventions I built for myself. Then I hit the next problem: even when I knew exactly what to do, Go needed a lot of typing, and a lot of places to check to make everything work together. It was time-consuming, and it was another pain. Then an idea came: what if we could work like Rails, but in Go? What if a generator saved us the time? AI can write code too nowadays, but a generator plus AI saves you a lot more time than either alone. And so Bogie was born.</p>
 <p>This book is what I wish I'd had at the start of it.</p>
-<h2 id="who-this-book-is-for">Who This Book Is For<a class="anchor" href="#who-this-book-is-for" aria-label="Link to this section"></a></h2>
+<h3 id="who-this-book-is-for">Who This Book Is For<a class="anchor" href="#who-this-book-is-for" aria-label="Link to this section"></a></h3>
 <p>The main reader I had in mind is me, a few years ago: an experienced programmer who wants to deliver value with Go, quickly. You've built web applications before, in Ruby, Python, JavaScript, PHP, Java, or something else. You know what a route, a database migration, and an HTTP status code are. What you don't have yet is Go, or a way to structure a Go web app that a whole team can share.</p>
 <p>If you're newer to programming, or to Go, you're welcome too. You don't need any Go experience: Chapter 2 teaches the Go you need to read the shop's code, and short "Knowing Go" boxes teach the rest at the moment the shop needs it. I'll compare with Rails now and then, because it's what I know best, but you don't need to know Rails to follow along.</p>
 <p>And if you already work with an AI coding assistant, this book is for you too. The conventions you'll learn here are exactly what an assistant needs to follow, and Chapter 20 shows how to make sure it does.</p>
 <p>Either way, I hope Bogie saves you the time it saves me.</p>
-<h2 id="before-you-start">Before You Start<a class="anchor" href="#before-you-start" aria-label="Link to this section"></a></h2>
+<h3 id="before-you-start">Before You Start<a class="anchor" href="#before-you-start" aria-label="Link to this section"></a></h3>
 <p>One piece of advice: open your mind. Some of what I do in this book may not be the usual "Go way". Experienced Go developers will notice generators, conventions borrowed from Rails, and opinions about where each piece of code belongs. I'm not asking you to agree with all of them. I'm hoping the good things I've brought will make your life easier, and that by the end, you'll know exactly why each decision was made, so you can keep it, change it, or break it on purpose.</p>
-<h2 id="what-youll-build">What You'll Build<a class="anchor" href="#what-youll-build" aria-label="Link to this section"></a></h2>
+<h3 id="what-youll-build">What You'll Build<a class="anchor" href="#what-youll-build" aria-label="Link to this section"></a></h3>
 <p>You'll build <strong>Bogie Depot</strong>, a complete online shop for Bogie merchandise: stickers, mugs, desk mats, keycaps. The name is a nod to the Depot store from <em>Agile Web Development with Rails</em>, the book many developers first learned Rails from.</p>
 <p>The purpose of this book is to teach you to do the real thing, the right way, so the shop is real too. It's the backend: a JSON API, with small HTML pages in front of it that call the API, so you can see every feature in a browser. Along the way, it gets a catalog, a cart for every visitor, customer accounts, sales and coupons that chain together in a pricing pipeline, checkout with real transactions, an admin area for staff, confirmation emails sent in the background, and the monitoring and backups a live shop needs. A real shop is living proof: by the end, you won't have to take my word for what Bogie is worth, because you'll have seen it.</p>
 <p>And it goes all the way to production. In Chapter 16, you'll deploy your own copy to a server and a domain of your own. Then you'll ship a change while a loop of requests runs against the shop in another terminal, and watch it print <code>200</code>, again and again, as the new version quietly takes over from the old one. Not one request fails. When you start Chapter 1, you won't have written a line of Go.</p>
 <p>I play the shop's owner, and most chapters start the way real work does: with a request or a problem report, one at a time. Usually it's from me ("I want customers to see what we sell", "How do I know the shop is OK while I'm asleep?"); sometimes it's from a customer, a reviewer on the team, my staff, or a friend who wants to build a mobile app against the API. Each chapter delivers what it asks for.</p>
-<h2 id="the-tool-bogie">The Tool: Bogie<a class="anchor" href="#the-tool-bogie" aria-label="Link to this section"></a></h2>
+<h3 id="the-tool-bogie">The Tool: Bogie<a class="anchor" href="#the-tool-bogie" aria-label="Link to this section"></a></h3>
 <p>The shop is built with <strong>Bogie</strong>, a code generator for Go web apps. Bogie makes the decisions every Go web app needs and few teams want to argue about: where code goes, how it talks to the database, how errors are answered, how tests are written, how the app is deployed. Then it generates code that follows those decisions, so every part of the app is built the same way.</p>
 <p>Bogie isn't a framework. There's nothing running underneath your app: the code it generates is ordinary Go, with comments explaining why it's written the way it is, and it belongs to you. Your app doesn't even import Bogie. Chapter 19 explains every decision it makes.</p>
 <p>I believe that cool code shows itself over time, but working with others to deliver business value together can't wait. Let something draft the code, then focus on the logic: that's the way to go in the AI era. I hope Bogie brings you joy in doing that, with Go. Every Bogie app comes with a guide that teaches an AI assistant its conventions, and Chapter 20 adds a small guard that keeps an assistant from hand-editing the files the generators own.</p>
-<h2 id="how-this-book-is-structured">How This Book Is Structured<a class="anchor" href="#how-this-book-is-structured" aria-label="Link to this section"></a></h2>
+<h3 id="how-this-book-is-structured">How This Book Is Structured<a class="anchor" href="#how-this-book-is-structured" aria-label="Link to this section"></a></h3>
 <p>The book has twenty-one chapters, in three parts.</p>
 <p><strong>Part I, Getting Started</strong> (Chapters 1 and 2), gets a Go web app running, and its first API endpoint answering, before you write a line of Go. Then it teaches just enough Go to read the code Bogie generated, from that code itself.</p>
 <p><strong>Part II, Building Bogie Depot</strong> (Chapters 3 to 17), builds the shop, one request at a time: reading and owning the catalog, rules and tests, carts, a sale, accounts, orders, staff, email, a deployment, and monitoring. From Chapter 4 on, every feature comes with its tests, and from Chapter 5, they're written from the outside in: starting from what a client of the API sees. Three of these chapters are optional: Chapters 12 and 13 extend the shop, and Chapter 15 writes a contract for its API. Each one says, at its top, how to skip it and carry on.</p>
 <p><strong>Part III, Beyond the Depot</strong> (Chapters 18 to 21), steps back to look at Bogie itself: what the shop would have taken with Go's standard library alone, what Bogie generates and why, how to make an AI assistant follow its conventions, and when to break them. It ends with where to go next.</p>
 <p>Six appendices follow, for quick reference: the SQL the book uses (A), Rails ideas and their Bogie equivalents (B), Bogie's commands and the tools it brings (C), a deploy and troubleshooting cheat sheet (D), Go essentials, explained through the shop (E), and a Go quick reference (F).</p>
 <p>The chapters build on each other, so read them in order the first time. Part II especially: each chapter starts from the code the previous one ended with.</p>
-<h2 id="what-youll-need">What You'll Need<a class="anchor" href="#what-youll-need" aria-label="Link to this section"></a></h2>
+<h3 id="what-youll-need">What You'll Need<a class="anchor" href="#what-youll-need" aria-label="Link to this section"></a></h3>
 <ul>
 <li><strong>A computer</strong> running macOS, Linux, or Windows with WSL.</li>
 <li><strong>Go 1.26 or newer.</strong> Chapter 1 installs it.</li>
@@ -81,13 +81,13 @@
 <li><strong>A reading knowledge of SQL.</strong> You'll write queries, but each new piece of SQL is explained when it first appears.</li>
 </ul>
 <p>Two chapters need a little more. Chapter 14 sends email, which runs against a fake mail server in development; for the live shop, you'll want an account with an email provider. And Chapter 16 deploys the shop, which needs a small virtual server, a domain name you control, and Kamal, the deployment tool, which Chapter 16 installs. You can read both chapters without them, and come back when you're ready to go live.</p>
-<h2 id="how-to-read-the-code">How to Read the Code<a class="anchor" href="#how-to-read-the-code" aria-label="Link to this section"></a></h2>
+<h3 id="how-to-read-the-code">How to Read the Code<a class="anchor" href="#how-to-read-the-code" aria-label="Link to this section"></a></h3>
 <p>The book has a lot of code, and every listing follows the same conventions.</p>
 <p><strong>Every listing has a label</strong> that says where to find it in the companion repository, described below: <code>ch03-show-the-catalog/app/views/products.go</code> is the file <code>app/views/products.go</code>, in Chapter 3's folder. That folder holds the file as it is at the <em>end</em> of the chapter, so a listing from earlier in the chapter may show an earlier version of it; the ➤ marks show what that listing changes. Chapters 2 and 18 are small programs written step by step, so every step has its own folder, and a label like <code>ch02-just-enough-go/checkpoints/ch02_03/scratch/main.go</code> matches the listing exactly.</p>
 <p><strong>A new file is shown in full. A changed file shows only what changed.</strong> It starts with the file's first line, the <code>package</code> line in Go, so you always know which file you're in. Then <code>// ...</code> stands for everything that stays the same, in SQL <code>-- ...</code>, and the lines you add or change are marked with ➤ in the margin. When a file's imports change, the import block is shown, with ➤ on the new imports.</p>
 <p><strong>Command-line examples</strong> show what you type, and, where it helps, what you should see in reply. A <code>\</code> at the end of a line means the command continues on the next line.</p>
 <p><strong>Screenshots</strong> show the shop's pages at the moment they first appear.</p>
-<h2 id="boxes">Boxes<a class="anchor" href="#boxes" aria-label="Link to this section"></a></h2>
+<h3 id="boxes">Boxes<a class="anchor" href="#boxes" aria-label="Link to this section"></a></h3>
 <p>A few kinds of box add to the main text.</p>
 <ul>
 <li><strong>Knowing Go</strong> teaches one Go idea, at the moment the shop first uses it. If you're new to Go, read these; Appendix E explains the same ideas in more depth.</li>
@@ -96,16 +96,16 @@
 <li><strong>Under the Hood</strong> looks inside something you've been using, like what's really inside a token.</li>
 <li><strong>Playtime</strong> suggests an exercise at the end of a chapter, to try on your own with everything you've learned so far.</li>
 </ul>
-<h2 id="the-companion-repository">The Companion Repository<a class="anchor" href="#the-companion-repository" aria-label="Link to this section"></a></h2>
+<h3 id="the-companion-repository">The Companion Repository<a class="anchor" href="#the-companion-repository" aria-label="Link to this section"></a></h3>
 <p>Everything you build is in the companion repository:</p>
 <pre><code>github.com/bogie-go/book-bogie-how-to-go-from-zero-to-production
 </code></pre>
 <p>It has one folder per chapter, named like the chapter's file: <code>ch03-show-the-catalog</code>, <code>ch10-take-orders</code>, and so on. Each folder holds the code as it stands at the <em>end</em> of that chapter, with a README saying how to run it. From Chapter 1 on, each shop folder is a full copy of the app at the end of the chapter; Chapters 2 and 18's folders also have a <code>checkpoints/</code> folder with every step. If you get stuck partway through a chapter, compare your files with the end-of-chapter folder, or start the next chapter from it. That's also how the optional chapters work: skip one, and start the next chapter from the skipped chapter's folder.</p>
 <p>The repository never contains credentials or their keys. To run a folder's code, create your own development credentials; the folder's README shows how.</p>
 <p>The repository also has the shop's web pages. This is a book about the backend, so you won't write HTML or JavaScript. Instead, each chapter that changes the pages tells you which files to copy from that chapter's <code>public/</code> folder into your app's <code>public/</code> folder. The pages are plain HTML, each one a single file with its own CSS and JavaScript, and they call the API you've built, so you can see each feature working in a browser. <code>UI-PAGES.md</code>, at the top of the repository, lists every page, chapter by chapter, with what changed.</p>
-<h2 id="a-note-on-versions">A Note on Versions<a class="anchor" href="#a-note-on-versions" aria-label="Link to this section"></a></h2>
+<h3 id="a-note-on-versions">A Note on Versions<a class="anchor" href="#a-note-on-versions" aria-label="Link to this section"></a></h3>
 <p>Bogie is young, and it changed while I wrote this book; writing the book was one of the ways it improved. To keep what you see matching what you read, the book pins Bogie to one version, v1.0.0, and Chapter 1 installs exactly that one. Bogie follows semantic versioning, so anything that would break what this book shows ships as a new major version, and <code>@v1.0.0</code> keeps working. When you've finished the book, upgrading to the newest Bogie is one command, and Appendix C shows how <code>bogie app:update</code> brings an existing app along with it.</p>
-<h2 id="getting-help">Getting Help<a class="anchor" href="#getting-help" aria-label="Link to this section"></a></h2>
+<h3 id="getting-help">Getting Help<a class="anchor" href="#getting-help" aria-label="Link to this section"></a></h3>
 <p>If something in the book doesn't match what you see, or doesn't work, first compare your code with the chapter's folder in the companion repository. If that doesn't explain it, open an issue on the repository, saying which chapter and listing you're on. Every report makes the book better for the next reader.</p>
 <p>From Chapter 10 on, a few known follow-along notes are collected in <a href="book.html#troubleshooting">Troubleshooting</a> on the book page, and in those chapters' companion READMEs under "If you're following along."</p>
 <p>Now, let's get started. In Chapter 1, you'll have a Go web app answering its first request before you write a line of Go.</p>
@@ -122,9 +122,9 @@
 <li>Generate the shop's first API endpoint, and ask it for products.</li>
 <li>Take a quick tour of what Bogie created, and what's yours.</li>
 </ol>
-<h2 id="install-the-tools">Install the Tools<a class="anchor" href="#install-the-tools" aria-label="Link to this section"></a></h2>
+<h3 id="install-the-tools">Install the Tools<a class="anchor" href="#install-the-tools" aria-label="Link to this section"></a></h3>
 <p>You need two things to start: Go, and Bogie. Docker comes in a little later, when the app needs its database.</p>
-<h3 id="go">Go<a class="anchor" href="#go" aria-label="Link to this section"></a></h3>
+<h4 id="go">Go<a class="anchor" href="#go" aria-label="Link to this section"></a></h4>
 <p>Download Go 1.26 or newer from <a href="https://go.dev/dl/">go.dev/dl</a>.<sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup> On macOS and Windows, run the installer. On Linux, there's no installer, just an archive: follow the short installation steps on that same page, which unpack it into <code>/usr/local/go</code> and add <code>/usr/local/go/bin</code> to your <code>PATH</code>. If you skip that last step, <code>go</code> will be <code>command not found</code>. Then check it worked:</p>
 <pre><code class="language-sh">go version
 </code></pre>
@@ -139,7 +139,7 @@
 <p>The commands in this book assume a Unix-style shell. On Windows, use WSL, the Windows Subsystem for Linux: install it with Ubuntu, then follow this book's Linux instructions <em>inside</em> it: install Go there now, and, when this chapter gets to it, Docker too.</p>
 </aside>
 
-<h3 id="bogie">Bogie<a class="anchor" href="#bogie" aria-label="Link to this section"></a></h3>
+<h4 id="bogie">Bogie<a class="anchor" href="#bogie" aria-label="Link to this section"></a></h4>
 <p>Bogie is a Go program, so Go installs it:</p>
 <pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.0.0
 bogie version
@@ -151,7 +151,7 @@ bogie version
 <p>Every Go project has a <code>go.mod</code> file, which names the project and records the exact version of every library it uses. Go can also record <em>tools</em> there. That's how a Bogie app pins the tools it needs, such as sqlc, which turns SQL into Go: they're listed in the app's <code>go.mod</code>, run with <code>go tool sqlc</code>, and every developer on a team gets exactly the same version, with nothing extra to install.</p>
 </aside>
 
-<h2 id="create-bogie-depot">Create Bogie Depot<a class="anchor" href="#create-bogie-depot" aria-label="Link to this section"></a></h2>
+<h3 id="create-bogie-depot">Create Bogie Depot<a class="anchor" href="#create-bogie-depot" aria-label="Link to this section"></a></h3>
 <p>Move to the folder where you keep your projects, and create the app:</p>
 <pre><code class="language-sh">bogie new depot
 cd depot
@@ -162,13 +162,13 @@ git add .
 git commit -m &quot;Create Bogie Depot&quot;
 </code></pre>
 <p>From here on, commit after each step, so you always have a recent point to come back to. The companion repository's <code>ch01-hello-bogie-depot</code> folder has the app as it stands at the end of this chapter.</p>
-<h2 id="run-it">Run It<a class="anchor" href="#run-it" aria-label="Link to this section"></a></h2>
-<h3 id="docker">Docker<a class="anchor" href="#docker" aria-label="Link to this section"></a></h3>
+<h3 id="run-it">Run It<a class="anchor" href="#run-it" aria-label="Link to this section"></a></h3>
+<h4 id="docker">Docker<a class="anchor" href="#docker" aria-label="Link to this section"></a></h4>
 <p>Bogie Depot keeps its data in Postgres, and in development, Postgres runs in Docker, so you don't install or configure Postgres yourself. A Bogie app needs its database before it can start, so install Docker Desktop on macOS or Windows, or Docker Engine with the Compose plugin on Linux.<sup id="fnref:2"><a class="footnote-ref" href="#fn:2">2</a></sup> Then check that Compose v2 is there:</p>
 <pre><code class="language-sh">docker compose version
 </code></pre>
 <p>Note the space: it's <code>docker compose</code>, not the older <code>docker-compose</code>. Any v2 version is fine.</p>
-<h3 id="start-the-database-and-the-app">Start the Database and the App<a class="anchor" href="#start-the-database-and-the-app" aria-label="Link to this section"></a></h3>
+<h4 id="start-the-database-and-the-app">Start the Database and the App<a class="anchor" href="#start-the-database-and-the-app" aria-label="Link to this section"></a></h4>
 <p>Now start Postgres, from inside the <code>depot</code> folder:</p>
 <pre><code class="language-sh">make up
 </code></pre>
@@ -189,7 +189,7 @@ bogie s
 <pre><code>ok
 </code></pre>
 <p>Every Bogie app answers at <code>/healthz</code>.</p>
-<h2 id="your-first-endpoint">Your First Endpoint<a class="anchor" href="#your-first-endpoint" aria-label="Link to this section"></a></h2>
+<h3 id="your-first-endpoint">Your First Endpoint<a class="anchor" href="#your-first-endpoint" aria-label="Link to this section"></a></h3>
 <p>Keep <code>bogie s</code> running in its terminal, and type everything from here on in your second one.</p>
 <p>A shop needs products. Here's the whole of a product, described to Bogie in one command: a name, a description, a price, a stock count, and a photo.</p>
 <pre><code class="language-sh">bogie g model product name description:text price_cents:integer stock:integer image_url
@@ -240,7 +240,7 @@ bogie s
 </code></pre>
 <p>The <code>image_url</code> paths point at product photos that don't exist yet; they arrive with the shop's pages in Chapter 3.</p>
 <p>That's a JSON API, answering from Postgres, newest products first, and you haven't written a line of Go. Commit it.</p>
-<h2 id="a-quick-tour">A Quick Tour<a class="anchor" href="#a-quick-tour" aria-label="Link to this section"></a></h2>
+<h3 id="a-quick-tour">A Quick Tour<a class="anchor" href="#a-quick-tour" aria-label="Link to this section"></a></h3>
 <p>Before a Go web app can show its first product, someone has to decide how its code is organized, how it talks to the database, how it answers errors, and dozens of things more. Bogie made those decisions for you, so every part of the app is built the same way. And everything it wrote is ordinary Go that you own: the app never imports Bogie (its only Bogie-made dependency is a small library for reading credentials, which you'll see in <code>go.mod</code>), so if you removed the <code>bogie</code> tool tomorrow, it would still build and run, and its generators never overwrite a file you've edited unless you ask with <code>--force</code>.</p>
 <p>Open the <code>depot</code> folder in your editor. You'll get to know each part as the shop needs it; for now, here's the map:</p>
 <div class="table-wrap"><table>
@@ -355,9 +355,9 @@ GET      /products        app/controllers.(*ProductsController).Index
 GET      /products/:id    app/controllers.(*ProductsController).Show
 </code></pre>
 <p>It prints a few lines about the app's configuration first, then one line per route: the method, the path, and the Go function that answers it. Three routes: the health check, and your two product routes. By the end of the book, it will be the whole shop.</p>
-<h2 id="when-youre-done">When You're Done<a class="anchor" href="#when-youre-done" aria-label="Link to this section"></a></h2>
+<h3 id="when-youre-done">When You're Done<a class="anchor" href="#when-youre-done" aria-label="Link to this section"></a></h3>
 <p>To stop the app, press <code>Ctrl+C</code> in the terminal running <code>bogie s</code>. The database keeps running in Docker, so it's ready next time; to stop it too, run <code>make down</code>, and <code>make up</code> starts it again, with your data still there. Bogie apps publish their database on port 5440 by default, so if you ever work on a second Bogie app, run <code>make down</code> in one before <code>make up</code> in the other.</p>
-<h2 id="whats-next">What's Next?<a class="anchor" href="#whats-next" aria-label="Link to this section"></a></h2>
+<h3 id="whats-next">What's Next?<a class="anchor" href="#whats-next" aria-label="Link to this section"></a></h3>
 <p>In this chapter, you installed Go, Docker, and Bogie, created Bogie Depot, and ran it. With two commands, you generated a product model and a read-only API over it, filled the table by hand, and got JSON back from Postgres, without writing any Go. Then you toured the app, and saw what Bogie decided for you, and what's yours.</p>
 <p>Now it's time to read what you've built. In the next chapter, you'll learn just enough Go to understand it, using the code Bogie just generated as your examples.</p>
 <div class="footnote">
@@ -423,7 +423,7 @@ GET      /products/:id    app/controllers.(*ProductsController).Show
 <li>Use slices, maps, and loops, and avoid the traps Ruby doesn't have.  </li>
 <li>Put it together in one small program.</li>
 </ol>
-<h2 id="a-scratch-program">A Scratch Program<a class="anchor" href="#a-scratch-program" aria-label="Link to this section"></a></h2>
+<h3 id="a-scratch-program">A Scratch Program<a class="anchor" href="#a-scratch-program" aria-label="Link to this section"></a></h3>
 <p>You need somewhere to run things. Inside the <code>depot</code> folder, create a folder called <code>scratch</code> with one file:</p>
 <p class="listing-label">ch02-just-enough-go/checkpoints/ch02_01/scratch/main.go</p>
 
@@ -445,11 +445,11 @@ func main() {
 <pre><code>{ID:0 Name: Description: PriceCents:0 Stock:0 ImageUrl: CreatedAt:0001-01-01 00:00:00 +0000 UTC UpdatedAt:0001-01-01 00:00:00 +0000 UTC}
 </code></pre>
 <p>That's the shop's own <code>Product</code> type, printed from a program of your own. <code>go run</code> compiles and runs a program in one step; <code>./scratch</code> is the folder it's in. <code>fmt.Printf</code> prints formatted text, and <code>%+v</code> means "this value, with its field names". You'll replace <code>main</code> with each new example in this chapter, and delete the <code>scratch</code> folder at the end, so it never becomes part of the shop. If <code>bogie s</code> is still running, it will rebuild the app every time you save a scratch file, because the folder is inside the app; ignore those messages, since the scratch program doesn't change the shop.</p>
-<h2 id="packages-and-capital-letters">Packages and Capital Letters<a class="anchor" href="#packages-and-capital-letters" aria-label="Link to this section"></a></h2>
+<h3 id="packages-and-capital-letters">Packages and Capital Letters<a class="anchor" href="#packages-and-capital-letters" aria-label="Link to this section"></a></h3>
 <p>Every Go file starts by naming its <em>package</em>, and every file in a folder belongs to the same one: everything in <code>app/models</code> is package <code>models</code>. Your scratch program is package <code>main</code>, and a package called <code>main</code> with a function called <code>main</code> is what makes a program you can run.</p>
 <p><code>import</code> lists the packages a file uses. <code>fmt</code> is from Go's standard library, which is large and good: HTTP, JSON, SQL, testing, and time are all built in. <code>"depot/app/models"</code> is the shop's own package, imported by its path inside the app, and used through its name: <code>models.Product</code>.</p>
 <p>Then there's a rule that surprises everyone once: <strong>a name that starts with a capital letter is visible outside its package; a name that starts with a lowercase letter isn't.</strong> <code>models.Product</code> works from your scratch program because <code>Product</code> starts with a capital <code>P</code>. In the store, a helper called <code>parseID</code> starts with a lowercase <code>p</code>, so only the store's own package can call it. There's no <code>public</code> or <code>private</code> in Go; the first letter is the whole system.</p>
-<h2 id="structs-and-zero-values">Structs and Zero Values<a class="anchor" href="#structs-and-zero-values" aria-label="Link to this section"></a></h2>
+<h3 id="structs-and-zero-values">Structs and Zero Values<a class="anchor" href="#structs-and-zero-values" aria-label="Link to this section"></a></h3>
 <p>Here's the <code>Product</code> type, from <code>app/models/product.go</code>:</p>
 <p class="listing-label">ch01-hello-bogie-depot/app/models/product.go</p>
 
@@ -536,7 +536,7 @@ scratch/main.go:11:19: cannot use &quot;1.50&quot; (untyped string constant) as 
 }
 </code></pre>
 <p>A <em>method</em> is a function with a <em>receiver</em>, the <code>(p Product)</code> before its name. Inside, <code>p</code> is the product the method was called on, like <code>self</code> in Ruby. <code>Validate</code> returns an <code>error</code>, and <code>nil</code> means "no error". You can only add methods to a type inside its own package, so you can't add one to <code>models.Product</code> from your scratch program. That's on purpose: a type's behavior lives with the type.</p>
-<h2 id="functions-results-and-errors">Functions, Results, and Errors<a class="anchor" href="#functions-results-and-errors" aria-label="Link to this section"></a></h2>
+<h3 id="functions-results-and-errors">Functions, Results, and Errors<a class="anchor" href="#functions-results-and-errors" aria-label="Link to this section"></a></h3>
 <p>Go functions can return more than one value, and when something can fail, the last one is an <code>error</code>. Try one:</p>
 <p class="listing-label">ch02-just-enough-go/checkpoints/ch02_03/scratch/main.go</p>
 
@@ -576,7 +576,7 @@ func main() {
 <li><strong><code>%q</code></strong> in <code>fmt.Errorf</code> prints a string in quotes. <code>fmt.Errorf</code> builds an error with a message.</li>
 </ul>
 <p>Go also has no constructors. There's no <code>new</code> method that runs when a value is made. When making a value needs some setup, the convention is a plain function whose name starts with <code>New</code>, which returns the value ready to use. You've already met some: in Chapter 1, Bogie added <code>controllers.NewProductsController(store, log)</code> to <code>app/application.go</code>. They're ordinary functions, named by habit.</p>
-<h2 id="money-in-cents">Money in Cents<a class="anchor" href="#money-in-cents" aria-label="Link to this section"></a></h2>
+<h3 id="money-in-cents">Money in Cents<a class="anchor" href="#money-in-cents" aria-label="Link to this section"></a></h3>
 <p>The shop stores every price as a whole number of cents, in an <code>int32</code>: <code>1400</code> is \$14.00. Here's why, in one small program. Replace your scratch program:</p>
 <p class="listing-label">ch02-just-enough-go/checkpoints/ch02_04/scratch/main.go</p>
 
@@ -607,7 +607,7 @@ $21474836.47
 <p>The first line is the problem. <code>0.1</code> and <code>0.2</code> are <code>float64</code>s, Go's decimal numbers, and like floating-point numbers in nearly every language, they can't store most decimal fractions exactly. Adding two prices gives you <code>0.30000000000000004</code>. Harmless in a physics simulation; unacceptable in a checkout, where errors like it add up over thousands of orders until a total is off by a fraction of a cent.</p>
 <p>Whole numbers don't have that problem: 10 cents plus 20 cents is exactly 30 cents, every time. <code>formatPrice</code> turns cents back into dollars only for display. <code>cents/100</code> is integer division, which drops the remainder, so <code>1400/100</code> is <code>14</code>; <code>cents%100</code> is the remainder, <code>0</code>; and <code>%02d</code> prints it with at least two digits, so 5 cents shows as <code>05</code>, not <code>5</code>.</p>
 <p>And an <code>int32</code> is plenty: the largest one, <code>math.MaxInt32</code>, is 2,147,483,647 cents, a little over 21 million dollars, for a single product's price. Totals that could grow larger, like a whole order, can use <code>int64</code>.</p>
-<h2 id="reading-getproduct">Reading <code>GetProduct</code><a class="anchor" href="#reading-getproduct" aria-label="Link to this section"></a></h2>
+<h3 id="reading-getproduct">Reading <code>GetProduct</code><a class="anchor" href="#reading-getproduct" aria-label="Link to this section"></a></h3>
 <p>Now you can read real store code. Open <code>db/adapter/products.go</code> and find <code>GetProduct</code>:</p>
 <p class="listing-label">ch01-hello-bogie-depot/db/adapter/products.go</p>
 
@@ -640,7 +640,7 @@ func (s *Store) GetProduct(ctx context.Context, id string) (models.Product, erro
 <li><strong>If no <code>case</code> matches, nothing went wrong,</strong> and the code falls out of the <code>switch</code> to the last line: <code>productFromRow</code> converts sqlc's database row into a <code>models.Product</code>, and the product is returned with a <code>nil</code> error.</li>
 </ul>
 <p>That's the shape of most Go code you'll read: try a step, check its error, move on.</p>
-<h2 id="pointers-by-watching-code-without-them">Pointers, by Watching Code Without Them<a class="anchor" href="#pointers-by-watching-code-without-them" aria-label="Link to this section"></a></h2>
+<h3 id="pointers-by-watching-code-without-them">Pointers, by Watching Code Without Them<a class="anchor" href="#pointers-by-watching-code-without-them" aria-label="Link to this section"></a></h3>
 <p><code>GetProduct</code>'s receiver is <code>(s *Store)</code>, with a star; <code>Validate</code>'s was <code>(p Product)</code>, without one. The quickest way to see why is to write a method that needs the star, without it. Replace your scratch program:</p>
 <p class="listing-label">ch02-just-enough-go/checkpoints/ch02_05/scratch/main.go</p>
 
@@ -699,7 +699,7 @@ fmt.Println(products[1].Stock)
 </code></pre>
 <pre><code>497
 </code></pre>
-<h2 id="slices-maps-and-loops">Slices, Maps, and Loops<a class="anchor" href="#slices-maps-and-loops" aria-label="Link to this section"></a></h2>
+<h3 id="slices-maps-and-loops">Slices, Maps, and Loops<a class="anchor" href="#slices-maps-and-loops" aria-label="Link to this section"></a></h3>
 <p>Find <code>ListProducts</code> in the store, just below <code>GetProduct</code>:</p>
 <p class="listing-label">ch01-hello-bogie-depot/db/adapter/products.go</p>
 
@@ -763,7 +763,7 @@ fmt.Println(n, ok)
 <p><strong>"Copying" a slice or map doesn't copy its elements.</strong> Passing a slice or a map to a function copies only a small header that points at the same elements, so a function that changes an element changes the caller's too. Structs, like <code>Product</code>, are copied whole.</p>
 </aside>
 
-<h2 id="put-it-together">Put It Together<a class="anchor" href="#put-it-together" aria-label="Link to this section"></a></h2>
+<h3 id="put-it-together">Put It Together<a class="anchor" href="#put-it-together" aria-label="Link to this section"></a></h3>
 <p>One last scratch program, using the main ideas of this chapter:</p>
 <p class="listing-label">ch02-just-enough-go/checkpoints/ch02_07/scratch/main.go</p>
 
@@ -841,7 +841,7 @@ no keycaps
 <p>When you're done, delete the scratch program, so it never becomes part of the shop:</p>
 <pre><code>rm -r scratch
 </code></pre>
-<h2 id="whats-next-1">What's Next?<a class="anchor" href="#whats-next-1" aria-label="Link to this section"></a></h2>
+<h3 id="whats-next-1">What's Next?<a class="anchor" href="#whats-next-1" aria-label="Link to this section"></a></h3>
 <p>In this chapter, you read the Go Bogie generated for the catalog, and ran your own programs against it: packages and capital letters, structs and zero values, a type error the compiler catches before anything runs, methods and <code>New</code> functions, functions with more than one result, errors as values, money in whole cents, pointers and the copies they prevent, slices, maps, loops, and the traps a Ruby developer meets first.</p>
 <p>That's enough Go to read the whole shop. In the next chapter, you'll follow one request for a product through every layer Bogie wrote, and start changing what the shop shows its customers.</p>
 </section>
