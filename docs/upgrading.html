@@ -171,6 +171,33 @@ Delete the markers, then run <code>bogie doctor</code> and <code>go build ./...<
 <li><strong>Nothing for the rest.</strong> <code>bogie db:status</code>, <code>bogie g policy</code> and <code>g job --every</code> are new behaviour of the installed tool, with nothing else in an existing app to move. A scaffold made earlier keeps calling the store directly until you generate a policy for it.</li>
 </ol>
 
+<h2 id="v1-0">Moving an app from v0.7.0 to v1.0.0</h2>
+<p>v1.0.0 keeps the v0.7.0 layout. Commit, run <code>bogie app:update --pretend</code>, then <code>bogie app:update</code>. It corrects one line in <code>AGENTS.md</code> (<code>bogie model:sync [TABLE]</code>, not <code>&lt;model&gt;</code>) and sets <code>bogie.toml</code> to <code>v1.0.0</code>. An app on v0.6.8 or older gets the <a href="#v0-7">v0.7.0 changes</a> in the same run.</p>
+<p>What it leaves for you:</p>
+<ol>
+<li><strong>Token authentication generated before v0.7.0.</strong> <code>app:update</code> does not add <code>MintFor</code>, <code>Claims.Role</code> or <code>middlewares.Role</code> to an existing <code>app/services/token/token.go</code> and <code>app/middlewares/require_user.go</code>. The app keeps building and <code>Mint</code> keeps working. Code written against the 1.0 API, and a scaffold made with <code>--policy</code> (whose controller calls <code>middlewares.Role(c)</code>), will not compile until you add them. <code>bogie g policy</code> on its own does compile, but every actor's <code>Role</code> stays <code>""</code>. To check an app, run <code>grep -n 'func (m Maker) MintFor' app/services/token/token.go</code> and <code>grep -n 'func Role' app/middlewares/require_user.go</code>. If either prints nothing, make these changes by hand, on a clean, committed tree:
+<ul>
+  <li>In <code>token.go</code>, add <code>Role string</code> to <code>Claims</code>, between <code>Subject</code> and <code>ExpiresAt</code>. Add a <code>signedClaims</code> payload type, which is <code>jwt.RegisteredClaims</code> plus <code>Role string `json:"role,omitempty"`</code>. Move <code>Mint</code>'s body into <code>MintFor(subject, role, ttl)</code> so it signs <code>signedClaims</code>, and make <code>Mint</code> call <code>MintFor(subject, "", ttl)</code>. Have <code>Verify</code> parse into <code>signedClaims</code> and return <code>Role</code>.</li>
+  <li>In <code>require_user.go</code>, add <code>roleKey = "role"</code> next to <code>subjectKey</code>, call <code>c.Set(roleKey, claims.Role)</code> after the subject, and add <code>func Role(c *gin.Context) string { return c.GetString(roleKey) }</code>.</li>
+  <li>Specs (optional, recommended): in <code>app/services/token/token_test.go</code>, add a <code>MintFor</code> case that mints with <code>"admin"</code>, verifies, and expects <code>claims.Role</code> to be <code>"admin"</code>. Also check that a plain <code>Mint</code> token has an empty <code>Role</code>.</li>
+  <li>Wherever the app signs users in, call <code>MintFor(userID, role, ttl)</code> where a role is known. Existing <code>Mint</code> calls can stay: they make tokens without a role.</li>
+  <li>Run <code>bin/ci</code>.</li>
+</ul>
+Tokens issued before the change have no role and still verify; <code>Claims.Role</code> and <code>middlewares.Role(c)</code> are <code>""</code> for them until they expire. You can also run <code>bogie g authentication token</code> again after porting your hand edits (changed files are reported <code>conflict</code> until you pass <code>--force</code>), or run it in a scratch app at the same version and copy the two files over. Either way, diff the result before you commit. See <a href="authorization.html">Authorization</a>.</li>
+<li><strong>Nothing for policies.</strong> <code>bogie g policy</code> and <code>--policy</code> are new in v0.7.0, so no older app has a policy for <code>app:update</code> to move.</li>
+</ol>
+
+<h2 id="v1-0-1">Moving an app from v1.0.0 to v1.0.1</h2>
+<p>Nothing in the 1.0 compatibility promise changes in v1.0.1. It fixes <code>bogie g job</code> on an app without <code>--jobs</code> when another file conflicted: in v1.0.0 the command stopped before it wired jobs in, and left the app half-enabled, with <code>app/jobs/</code> but no <code>"worker": runWorker,</code> in <code>main.go</code> (so <code>&lt;app&gt; worker</code> fell through to <code>serve</code>), no <code>app/jobs</code> import in <code>app/application.go</code>, <code>jobs = false</code> in <code>bogie.toml</code>, and an untidied <code>go.mod</code>.</p>
+<p>Install v1.0.1, then run <code>bogie doctor</code>. When <code>app/jobs/jobs.go</code> exists, it now checks those three places and names the fix for each one that is missing. If your app is half-enabled, run <code>bogie g job NAME</code> with this version and it repairs the app. By hand:</p>
+<ol>
+<li>In <code>main.go</code>, add <code>"worker": runWorker,</code> above <code>// bogie:commands</code>.</li>
+<li>In <code>app/application.go</code>, add <code>"&lt;module&gt;/app/jobs"</code> to the imports.</li>
+<li>In <code>bogie.toml</code>, set <code>jobs = true</code>.</li>
+<li>Run <code>go mod tidy</code>, then <code>bogie doctor</code> and <code>bin/ci</code>.</li>
+</ol>
+<p>Also resolve any conflict markers the first run left behind (<code>README.md</code>, for example) before you commit.</p>
+
 </article>
 <!-- @docs-end -->
 
