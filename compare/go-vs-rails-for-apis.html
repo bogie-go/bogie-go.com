@@ -41,7 +41,7 @@
 <p>Rails is a strong way to build a JSON API, and for many apps it should stay that way. Go is a strong way too, especially when you want a small API service, a single binary, or a place to put work that benefits from Go's concurrency. This page is about when each one fits, and how <a href="/">Bogie</a> lowers the cost of the Go path for a team that already knows Rails.</p>
 
 <h2>When to keep the API in Rails</h2>
-<p>Keep it in Rails when the API is part of an app that already renders HTML, or will soon need views, sessions, mailers or the rest of the Rails stack. Bogie is API-only: it has no templates, no asset pipeline, no Turbo, no cookies, no CSRF and no <code>rails console</code>. The Rails app is the one that renders; a Bogie service is JSON.</p>
+<p>Keep it in Rails when the API is part of an app that already renders HTML, or will soon need views, sessions, mailers or the rest of the Rails stack. Bogie is API-only: it has no templates, no asset pipeline, no Turbo, no cookies and no CSRF. The Rails app is the one that renders; a Bogie service is JSON.</p>
 <p>Keep it in Rails when the team is productive there and the work is ordinary request/response CRUD. There is no rule that an API must be rewritten in Go to be "proper." Moving a working Rails API has a cost, and Bogie does not remove the need to design the new service, migrate data or cut over traffic.</p>
 <p>Keep it in Rails when you rely on ActiveRecord associations, callbacks, scopes or a <code>where</code> chain as the way you query. In a Bogie app the SQL is written out in <code>.sql</code> files and compiled by sqlc. That is a feature if you want queries to be explicit. It is a poor trade if the Rails API is mostly ActiveRecord and that is serving you well.</p>
 
