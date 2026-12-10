@@ -79,7 +79,7 @@
 <tr><td><code>rails credentials:edit</code></td><td><code>bogie credentials:edit</code></td><td><code>-e production</code> for that environment's file and key.</td></tr>
 <tr><td><code>rails test</code></td><td><code>bogie test</code>, <code>bogie t</code></td><td><code>go test -p 1 -race -cover ./...</code>; Ginkgo specs, and they need Postgres up.</td></tr>
 <tr><td><code>bin/ci</code></td><td><code>bin/ci</code></td><td>The whole pipeline, locally; green signs off with <code>gh signoff</code>.</td></tr>
-<tr><td><code>rails console</code></td><td>none</td><td>No REPL. <code>make psql</code> opens the database; a throwaway <code>_test.go</code> is the Go way.</td></tr>
+<tr><td><code>rails console</code></td><td><code>bogie c</code>, <code>bogie console</code></td><td>Since v1.1.0, a Go prompt (the yaegi interpreter) with <code>ctx</code>, <code>s</code> (the store), <code>models</code> and raw <code>q</code> / <code>db</code> loaded. Generics and other code yaegi cannot interpret go through <code>bogie runner</code>, which runs Go with <code>go run</code> and the app booted. <code>make psql</code> still opens the database. See <a href="/docs/console.html">Console</a>.</td></tr>
 <tr><td><code>rails dbconsole</code></td><td><code>make psql</code></td><td></td></tr>
 <tr><td><code>bundle install</code></td><td><code>go mod download</code></td><td><code>go mod tidy</code> is <code>bundle</code> after a Gemfile edit.</td></tr>
 <tr><td><code>rubocop</code></td><td><code>bogie lint</code></td><td>gofmt, go vet, golangci-lint; <code>.golangci.yml</code> is the config.</td></tr>
@@ -268,7 +268,6 @@ app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre></td>
 <p>Some are API-only by design; some are not needed in Go; some are gaps.</p>
 <ul>
   <li>Views, templates, the asset pipeline (no fingerprinting or compilation; <code>public/</code> serves files as they are), Turbo, sessions, flash, cookies, CSRF: the Rails app renders; this service is JSON.</li>
-  <li><code>rails console</code>.</li>
   <li><code>ActiveRecord</code> associations, callbacks, scopes, <code>where</code> chains, N+1 helpers. SQL is written out and compiled.</li>
   <li><code>db/schema.rb</code> and <code>db:schema:load</code>; the migrations are the schema.</li>
   <li>Fixtures and <code>test/test_helper.rb</code>. Specs truncate the test database and insert what they need, through factories you write by hand in <code>test/factories</code>.</li>
