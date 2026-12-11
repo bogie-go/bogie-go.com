@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogie console and runner: try your Go store at a prompt</title>
+<meta name="description" content="bogie console is a Go prompt with your app booted: ctx, s (the store), q, db and models. bogie runner runs a Go file with the same names, as compiled Go.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/docs/console.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Bogie console and runner: try your Go store at a prompt">
+<meta property="og:description" content="bogie console is a Go prompt with your app booted: ctx, s (the store), q, db and models. bogie runner runs a Go file with the same names, as compiled Go.">
+<meta property="og:url" content="https://bogie-go.com/docs/console.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bogie console and runner: try your Go store at a prompt">
+<meta name="twitter:description" content="bogie console is a Go prompt with your app booted: ctx, s (the store), q, db and models. bogie runner runs a Go file with the same names, as compiled Go.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Console and runner", "description": "bogie console is a Go prompt with your app booted: ctx, s (the store), q, db and models. bogie runner runs a Go file with the same names, as compiled Go.", "url": "https://bogie-go.com/docs/console.html", "dateModified": "2026-12-10", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "Console and runner", "item": "https://bogie-go.com/docs/console.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @docs-start -->
+<article>
+<p class="guide-eyebrow">{{SECTION}}</p>
+<h1>Console and runner</h1>
+<p>Two ways to run Go against your app's store and the real development database without writing a controller: <code>bogie console</code>, a prompt, and <code>bogie runner</code>, a file. Since v1.1.0. Both boot the app the way the server does and load the same names.</p>
+
+<h2>Open the console</h2>
+<pre><code class="language-sh">bogie console    # or: bogie c</code></pre>
+<p>It prints a short opening, one extra line only if it had to apply migrations, and then a prompt:</p>
+<pre><code>Loading development environment (Bogie v1.1.0, blog)
+Type "help" for help.
+blog(dev):001&gt;</code></pre>
+<p>The prompt is the app name, the environment and a line count, <code>blog(dev):001&gt;</code>. While a statement is unfinished it becomes <code>blog(dev):002*</code>. The environments are shortened to <code>dev</code>, <code>test</code> and <code>prod</code>. Type <code>help</code> for each name below with an example, and <code>exit</code>, <code>quit</code> or Ctrl-D to leave.</p>
+<p>The console works on the development database, the one <code>bogie server</code> uses, so what you create there is really created.</p>
+
+<h2>What is loaded</h2>
+<div class="table-wrap">
+<table>
+<tr><th>Name</th><th>Is</th></tr>
+<tr><td><code>ctx</code></td><td>A <code>context.Context</code>, for anything that takes one.</td></tr>
+<tr><td><code>s</code></td><td>The store, the same one the controllers use.</td></tr>
+<tr><td><code>q</code></td><td>The raw sqlc queries, for what the store has no method for.</td></tr>
+<tr><td><code>db</code></td><td>The connection pool, for plain SQL.</td></tr>
+<tr><td><code>models</code></td><td>The app's types. <code>strings</code>, <code>strconv</code>, <code>fmt</code>, <code>errors</code> and <code>time</code> are already imported.</td></tr>
+</table>
+</div>
+<p>Every line is Go, and what you declare stays for the next line. Try the store:</p>
+<pre><code class="language-go">post, err := s.CreatePost(ctx, models.Post{Title: "Hello"})
+s.GetPost(ctx, "1")
+s.ListPosts(ctx, 20)
+post.Title = "Hello again"
+post, err = s.UpdatePost(ctx, post)
+err = s.DeletePost(ctx, "1")</code></pre>
+<p>That is the store exactly as <a href="models.html">bogie g model</a> generates it: ids are strings, <code>ListPosts</code> takes a limit, and <code>UpdatePost</code> takes the whole model. The console changes nothing about it. <code>help</code> names a Get and a List method that your app really has, so its examples work as printed; in an app with no model yet it tells you to run <code>bogie g model</code> first.</p>
+<p>For what the store does not cover, <code>q</code> and <code>db</code>:</p>
+<pre><code class="language-go">q.ListPosts(ctx, 20)
+
+var n int
+db.QueryRow(ctx, "select count(*) from goose_db_version").Scan(&amp;n)</code></pre>
+
+<h2>The prompt at a terminal</h2>
+<ul>
+<li>Up and Down recall earlier lines. They are kept in <code>.bogie/console_history</code> between sessions.</li>
+<li>Left and Right move in the line; Ctrl-A and Ctrl-E go to its start and end; Ctrl-C drops the line.</li>
+<li>Your input and the values printed are colored as Go. Set <code>NO_COLOR</code> to any non-empty value to turn the colors off and keep the editing.</li>
+</ul>
+<p>When input or output is not a terminal, or <code>TERM=dumb</code>, the editing and colors are off and the output is plain text with no escape codes.</p>
+
+<h2>Piped input is a script</h2>
+<pre><code class="language-sh">echo 's.ListPosts(ctx, 20)' | bogie console</code></pre>
+<p>Lines piped in are evaluated in order and their values printed. There is no prompt and no opening, so stdout holds only results. The command exits 1 if any line failed, which makes it usable in a check. <code>--echo</code> prints a transcript, each input line before its result:</p>
+<pre><code class="language-sh">bogie console --echo &lt; lines.txt</code></pre>
+
+<h2>How it works</h2>
+<p>An interpreter can only call Go that was compiled into its own binary, and the installed <code>bogie</code> does not contain your app. So the first time you run <code>bogie console</code>, it builds a small host program for your app under <code>.bogie/console</code>. Later runs reuse that host and rebuild only what changed.</p>
+<ul>
+<li><code>.bogie/</code> is gitignored and in <code>.dockerignore</code>, so neither your repository nor your image carries it.</li>
+<li>The host is a Go module of its own. The interpreter (<a href="https://github.com/traefik/yaegi">yaegi</a>) and the line editor are pinned in its <code>go.mod</code>, not your app's. Your <code>go.mod</code> does not mention them and the deployed binary never links them.</li>
+<li>The first run needs the network once, to fetch those two libraries, and takes several seconds. While it builds the host it prints one line, <code>resolve  the console's modules and symbols (a few seconds; cached until the models, store or go.mod change)</code>, to stderr, before the opening. It prints again only when the models, the store or <code>go.mod</code> change.</li>
+<li>The console boots through <code>app.Boot</code> in <code>app/boot.go</code>, the same start-up the server uses, so pending migrations are applied when <code>migrate_at_boot</code> is on.</li>
+</ul>
+
+<h2>What the interpreter cannot do</h2>
+<p>The console is not a full Rails console. yaegi is a Go 1.21-era interpreter, so at the prompt:</p>
+<ul>
+<li>No inferred generic calls. Explicit instantiation works.</li>
+<li>Little of <code>slices</code> and <code>maps</code>.</li>
+<li><code>min</code> and <code>max</code> are not there.</li>
+<li>No range-over-func.</li>
+</ul>
+<p>A generic call over one of your app's types can panic the interpreter. The console recovers, tells you so, and keeps the prompt. When a line needs any of this, put the code in a file and use the runner.</p>
+
+<h2 id="runner">The runner</h2>
+<pre><code class="language-sh">bogie runner script/backfill_titles.go</code></pre>
+<p><code>bogie runner FILE.go [args...]</code> boots the app the same way, then compiles and runs your file as real Go. Generics, <code>slices</code> and <code>maps</code> all work. It is not interactive. <code>ctx</code>, <code>s</code>, <code>q</code> and <code>db</code> are declared for you, and so are the imports a script usually needs (<code>context</code>, <code>errors</code>, <code>fmt</code>, <code>maps</code>, <code>os</code>, <code>slices</code>, <code>strconv</code>, <code>strings</code>, <code>time</code>, <code>models</code>, <code>adapter</code>, <code>sqlc</code> and <code>pgtype</code>). Anything after the file name is in <code>os.Args[1:]</code>.</p>
+<p>A file has one of two shapes. Plain statements run in order, and returning an error fails the run. This shape is for a file outside <code>script/</code>, such as <code>/tmp/x.go</code>, because without a <code>package</code> line <code>gofmt -l .</code> cannot read it:</p>
+<pre><code class="language-go">post, err := s.CreatePost(ctx, models.Post{Title: "Hello"})
+if err != nil {
+	return err
+}
+fmt.Println(post.ID)</code></pre>
+<p>Run against a fresh development database, it prints the new id after the app's log line (the log goes to stderr):</p>
+<pre><code>time=... level=INFO msg="schema up to date" service=blog version=...
+1</code></pre>
+<p>Or declarations with a <code>func run() error</code> as the entry point, the place for a generic function. This is the shape to use in <code>script/</code>, where the file starts with the two header lines shown below. Your own imports are merged with the supplied ones:</p>
+<pre><code class="language-go">func titles[T any](xs []T, title func(T) string) []string {
+	var out []string
+	for _, x := range xs {
+		out = append(out, title(x))
+	}
+	return out
+}
+
+func run() error {
+	posts, err := s.ListPosts(ctx, 20)
+	if err != nil {
+		return err
+	}
+	fmt.Println(titles(posts, func(p models.Post) string { return p.Title }))
+	return nil
+}</code></pre>
+<p>With one post titled "Hello" in the database, the second file prints <code>[Hello]</code>. A compile error names your file and line, for example <code>/tmp/e.go:1: declared and not used: x</code>.</p>
+
+<h3>Scripts live in script/</h3>
+<pre><code class="language-sh">bogie g script backfill_titles
+bogie runner script/backfill_titles.go
+bogie d script backfill_titles</code></pre>
+<p><code>bogie g script NAME</code> writes <code>script/NAME.go</code> in the declarations shape, with a <code>func run() error</code> to fill in. <code>bogie d script NAME</code> removes it. A file kept in <code>script/</code> starts with <code>//go:build ignore</code> and has a <code>package main</code> line:</p>
+<pre><code class="language-go">//go:build ignore
+
+package main</code></pre>
+<p>The build constraint is why <code>go build</code>, <code>go vet</code>, <code>go list</code>, <code>go test</code> and golangci-lint never see the file. The package line is why <code>gofmt -l .</code>, which the lint step runs, can read it. The runner ignores the build line itself. A file from anywhere runs too, <code>/tmp/x.go</code> included, and outside <code>script/</code> it needs neither line. Do not save a loose <code>.go</code> file in the app root or a package directory: it breaks <code>go build</code>.</p>
+<p>An editor will not know <code>ctx</code> and <code>s</code> in a script, because the runner supplies them. That is the price of a script that is not part of the app.</p>
+
+<h2>Upgrading an app</h2>
+<p>An app made before v1.1.0 needs one command:</p>
+<pre><code class="language-sh">bogie app:update</code></pre>
+<p>It adds <code>app/boot.go</code> and <code>script/README.md</code>, adds <code>.bogie/</code> to <code>.gitignore</code> and <code>.dockerignore</code>, and removes yaegi from your <code>go.mod</code> if an early console build had added it. <code>bogie console</code> and <code>bogie runner</code> tell you to run it when an app needs it. See <a href="upgrading.html">Upgrading an app</a>.</p>
+
+<h2>The book</h2>
+<p>The book, <a href="/book.html"><em>Bogie: How to Go from Zero to Production</em></a>, is pinned to v1.0.0. The console is an extra in v1.1.0, and none of the book's code needs it.</p>
+</article>
+<!-- @docs-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
