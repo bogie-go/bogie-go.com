@@ -42,7 +42,7 @@
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
 <section class="release" id="v1.1.0">
-<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.0">v1.1.0</a> <span class="release-date">10 Dec 2026</span></h2>
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.0">v1.1.0</a> <span class="release-date">11 Dec 2026</span></h2>
 <ul>
   <li>Adds <code>bogie console</code> (short form <code>bogie c</code>), a Go prompt (the yaegi interpreter) with <code>ctx</code>, <code>s</code> (the store), <code>models</code> and raw <code>q</code> / <code>db</code> loaded, and <code>bogie runner</code>, which runs a Go file with <code>go run</code> and the app booted, for generics and other code yaegi cannot interpret. <code>bogie g script</code> and <code>bogie d script</code> write and remove a script in <code>script/</code>.</li>
   <li>Existing apps run <code>bogie app:update</code> to move to this version. Nothing in the 1.0 compatibility promise changes. The book is written against v1.0.0. Everything in it also works on v1.1.0, and the console and runner are extras the book doesn't need.</li>
