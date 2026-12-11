@@ -1,6 +1,6 @@
 # Bogie
 
-> A Go API service, from zero to production. Bogie is a command-line tool that scaffolds an API-only, Postgres-only Go service with generators (new, g scaffold, g model, g controller, g job, g seed, g authentication, g policy, g config) that also wire the code in, and model:sync to carry a hand-written migration into the model, queries, store and factory. Since v1.1.0 it also has a console (bogie console, or bogie c), a Go prompt on the yaegi interpreter with the store loaded, and bogie runner, which runs a Go script with the app booted. It builds on Gin, sqlc with pgx, goose, River (opt-in) and Kamal, and generated apps test with Ginkgo and Gomega. Generated apps never import Bogie itself; the only bogie-go library they use is credentials. MIT licensed, v1.1.0. Generated apps need Go 1.26 or newer (the CLI itself builds with 1.25) and Docker with Compose v2 for the local Postgres.
+> A Go API service, from zero to production. Bogie is a command-line tool that scaffolds an API-only, Postgres-only Go service with generators (new, g scaffold, g model, g controller, g job, g seed, g authentication, g policy, g config) that also wire the code in, and model:sync to carry a hand-written migration into the model, queries, store and factory. Since v1.1.0 it also has a console (bogie console, or bogie c), a Go prompt on the yaegi interpreter with the store loaded that, at a terminal, prints the SQL each query runs like a Rails console (since v1.1.1; --no-sql or sql off stops it, arguments are redacted in production), and bogie runner, which runs a Go script with the app booted. It builds on Gin, sqlc with pgx, goose, River (opt-in) and Kamal, and generated apps test with Ginkgo and Gomega. Generated apps never import Bogie itself; the only bogie-go library they use is credentials. MIT licensed, v1.1.1. Generated apps need Go 1.26 or newer (the CLI itself builds with 1.25) and Docker with Compose v2 for the local Postgres.
 
 Install: `go install github.com/bogie-go/bogie@latest`. Then `bogie new blog && cd blog && make up && bogie db:prepare && bogie server`.
 
@@ -40,7 +40,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [Upgrading an app](https://bogie-go.com/docs/upgrading.html): bogie app:update, a three-way merge to a newer layout that keeps your edits.
 - [Conventions and agents](https://bogie-go.com/docs/conventions.html): The six rules every generated app keeps, and why the layout is the way it is.
 - [Rails equivalents](https://bogie-go.com/docs/from-rails.html): A Rails-to-Go map for Rails developers: the concept map, command equivalents, and side-by-side snippets.
-- [Console](https://bogie-go.com/docs/console.html): bogie console (bogie c), a Go prompt with the store loaded, and bogie runner for Go that the interpreter cannot run.
+- [Console](https://bogie-go.com/docs/console.html): bogie console (bogie c), a Go prompt with the store loaded that prints the SQL each query runs, and bogie runner for Go that the interpreter cannot run.
 - [Command reference](https://bogie-go.com/docs/commands.html): Every Bogie command, every generator and every make target, in one place.
 - [Releases](https://bogie-go.com/docs/releases.html): What each Bogie version added or changed, newest first, with breaking changes marked.
 

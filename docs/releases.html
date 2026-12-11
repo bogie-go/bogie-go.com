@@ -41,6 +41,13 @@
 <p>What each tagged release added or changed, newest first, in plain words. Each version links to its tag on GitHub, where the commit list lives. Changes marked <span class="badge-breaking">Breaking</span> can stop an existing app or setup working until you act; each one says what to do.</p>
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
+<section class="release" id="v1.1.1">
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.1">v1.1.1</a> <span class="release-date">11 Dec 2026</span></h2>
+<ul>
+  <li><code>bogie console</code> prints the SQL each query runs, like a Rails console. At a terminal, every statement the store (<code>s</code>), <code>q</code> or <code>db</code> runs is written to stderr as one line with its name, duration and arguments: <code>ListPosts (8.1ms)  SELECT ... LIMIT $1  [20]</code>. It is on at a terminal and off when input is piped. <code>--sql</code> and <code>--no-sql</code> override that, and <code>sql</code>, <code>sql on</code> and <code>sql off</code> switch it at the prompt. Arguments longer than 40 characters are cut, and in production they print as <code>[redacted]</code>. See <a href="/docs/console.html#sql">Console and runner</a>.</li>
+  <li>An app made on v1.1.0 still starts, and <code>q</code> and <code>db</code> are logged right away. Run <code>bogie app:update</code> to log the store's queries (<code>s</code>) too. Nothing in the 1.0 compatibility promise changes. The book also works on v1.1.1, and this is an extra the book doesn't need.</li>
+</ul>
+</section>
 <section class="release" id="v1.1.0">
 <h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.0">v1.1.0</a> <span class="release-date">11 Dec 2026</span></h2>
 <ul>
