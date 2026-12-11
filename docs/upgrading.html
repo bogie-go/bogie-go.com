@@ -217,6 +217,14 @@ bogie app:update</code></pre>
 <p>If the merge leaves <code>app/application.go</code> in conflict, the report adds a hint naming what <code>NewApplication</code> must start with (<code>core, err := Boot(ctx, os.Stderr)</code>). Resolve the markers to that. <code>bogie console</code> and <code>bogie runner</code> check first and tell you to run <code>bogie app:update</code> when <code>app/boot.go</code> is missing, when its <code>Boot</code> has no <code>WithLogger</code>, or when it has conflict markers.</p>
 <p><strong>Following the book.</strong> The book installs <code>@v1.0.0</code> and matches its output exactly. v1.1.0 also works with everything the book shows: the commands, the generators' output and the store API. The only differences are around the app: <code>app/boot.go</code> and <code>script/</code> are new, and <code>NewApplication</code> now starts by calling <code>Boot</code>.</p>
 
+<h2 id="v1-1-1">Moving an app from v1.1.0 to v1.1.1</h2>
+<p>v1.1.1 makes <a href="console.html#sql"><code>bogie console</code> print the SQL each query runs</a>. Nothing in the 1.0 compatibility promise changes, and an app on v1.1.0 keeps working without any change: <code>bogie console</code> still starts, and <code>q</code> and <code>db</code> are logged. To log the store's queries (<code>s</code>) too, update the app:</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.1.1
+bogie app:update --pretend   # see the plan
+bogie app:update</code></pre>
+<p><code>app:update</code> brings <code>app/boot.go</code> (a new <code>WithQueryLog</code> option) and <code>db/adapter/store.go</code> in by the usual three-way merge, so your edits stay, and it updates <code>AGENTS.md</code> and <code>README.md</code>. Until then the console says once, at an interactive start, that <code>s</code> is not logged and to run <code>bogie app:update</code>. The server and <code>bogie runner</code> are unchanged: logging is only attached by the console.</p>
+<p><strong>Following the book.</strong> v1.1.1 works with everything the book shows, as v1.1.0 does. Nothing the book prints changes.</p>
+
 </article>
 <!-- @docs-end -->
 
