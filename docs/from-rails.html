@@ -63,6 +63,7 @@
 <tr><th>Rails</th><th>Bogie</th><th>Notes</th></tr>
 <tr><td><code>rails new blog</code></td><td><code>bogie new blog</code></td><td><code>--jobs</code> adds River; <code>--id=uuid</code> swaps the default bigint ids for uuids. API-only, Postgres-only; no <code>--api</code>, no <code>-d</code>.</td></tr>
 <tr><td><code>rails server</code>, <code>rails s</code></td><td><code>bogie server</code>, <code>bogie s</code></td><td>Migrates at boot, as a deployed container does. Reloads on save in development.</td></tr>
+<tr><td><code>bin/dev</code></td><td><code>bin/dev</code>, <code>bogie dev</code></td><td>Since v1.2.0. Runs every process in <code>Procfile.dev</code> together (web + worker) via <code>goreman</code> pinned as a <code>go tool</code>. Development only.</td></tr>
 <tr><td><code>bin/dev</code>, Spring</td><td>none; built into <code>bogie server</code> and <code>bogie worker</code></td><td>Save a file and Air rebuilds and restarts it; a new migration is picked up on the next boot too. Production runs the compiled binary, no watcher.</td></tr>
 <tr><td><code>rails g scaffold post title:string</code></td><td><code>bogie g scaffold post title:string</code></td><td>Model, views and a wired controller; no HTML.</td></tr>
 <tr><td><code>rails g model post title:string</code></td><td><code>bogie g model post title:string</code></td><td>Migration, queries, model, store, specs and a factory; runs sqlc.</td></tr>
@@ -72,6 +73,7 @@
 <tr><td><code>rails routes</code></td><td><code>bogie routes</code></td><td>Method, path and handler for every mounted route, read from the booted app. Development only.</td></tr>
 <tr><td>(<code>db/seeds.rb</code>, by hand)</td><td><code>bogie g seed demo_posts</code></td><td><code>db/seeds/demo_posts.go</code>, registered above <code>// bogie:seeds</code>. See <a href="seeds.html">Seeds</a>.</td></tr>
 <tr><td><code>rails g job send_welcome</code></td><td><code>bogie g job send_welcome</code></td><td>A River worker, registered; the first one on an app with no jobs adds them first.</td></tr>
+<tr><td><code>rails g channel chat</code></td><td><code>bogie g channel chat</code></td><td>Since v1.2.0. Opt-in WebSocket endpoint at <code>/ws/chat?room=...</code> with multi-server Postgres <code>LISTEN/NOTIFY</code> pub/sub, no Redis. See <a href="channels.html">WebSocket channels</a>.</td></tr>
 <tr><td><code>rails g authentication</code></td><td><code>bogie g authentication secret</code>, <code>token</code> or <code>api_key</code></td><td>A middleware on a route group; the shape says who the caller is. See <a href="authentication.html">Authentication</a>.</td></tr>
 <tr><td>(a service object, by hand)</td><td><code>bogie g service publish_post</code></td><td>A package with a <code>Run(ctx)</code>, not wired anywhere.</td></tr>
 <tr><td><code>rails destroy ...</code>, <code>rails d</code></td><td><code>bogie destroy ...</code>, <code>bogie d</code></td><td>Removes the registration lines too.</td></tr>
@@ -272,8 +274,8 @@ app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre></td>
   <li><code>db/schema.rb</code> and <code>db:schema:load</code>; the migrations are the schema.</li>
   <li>Fixtures and <code>test/test_helper.rb</code>. Specs truncate the test database and insert what they need, through factories you write by hand in <code>test/factories</code>.</li>
   <li>Concerns, helpers, <code>lib/tasks</code>. Plain packages and the Makefile.</li>
-  <li>Mailers, Action Cable, Active Storage, I18n, caching. Wire a library when a service needs one; see the "glue, then gaps" rule in <a href="https://github.com/bogie-go/bogie/blob/main/docs/DESIGN.md">docs/DESIGN.md</a>.</li>
-  <li><code>rails g resource</code>, <code>rails g channel</code>, <code>rails g mailer</code>.</li>
+  <li>Mailers, Active Storage, I18n, caching (and Rails&#39; Action Cable / Turbo Streams wire protocol; plain WebSocket channels live in <a href="channels.html"><code>bogie g channel</code></a>). Wire a library when a service needs one; see the "glue, then gaps" rule in <a href="https://github.com/bogie-go/bogie/blob/main/docs/DESIGN.md">docs/DESIGN.md</a>.</li>
+  <li><code>rails g resource</code>, <code>rails g mailer</code>.</li>
 </ul>
 
 <p>For when a Go service fits beside Rails, and what Bogie adds on top of Gin, see <a href="/compare/">Compare</a>: <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a>, <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>, and <a href="/compare/bogie-vs-gin.html">Bogie vs plain Gin</a>.</p>
