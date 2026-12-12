@@ -225,6 +225,11 @@ bogie app:update</code></pre>
 <p><code>app:update</code> brings <code>app/boot.go</code> (a new <code>WithQueryLog</code> option) and <code>db/adapter/store.go</code> in by the usual three-way merge, so your edits stay, and it updates <code>AGENTS.md</code> and <code>README.md</code>. Until then the console says once, at an interactive start, that <code>s</code> is not logged and to run <code>bogie app:update</code>. The server and <code>bogie runner</code> are unchanged: logging is only attached by the console.</p>
 <p><strong>Following the book.</strong> v1.1.1 works with everything the book shows, as v1.1.0 does. Nothing the book prints changes.</p>
 
+<h2 id="v1-1-2">Moving an app from v1.1.1 to v1.1.2</h2>
+<p>v1.1.2 lets <a href="commands.html"><code>bogie new</code></a> take hyphens in the app name, as in <code>bogie new my-app</code>. It changes nothing in an app that already exists, and an app with a name that was valid before is generated exactly as before, so there is nothing to update. Nothing in the 1.0 compatibility promise changes. To have the newest tool:</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.1.2</code></pre>
+<p><strong>Following the book.</strong> v1.1.2 works with everything the book shows, as v1.1.1 does. Nothing the book prints changes.</p>
+
 </article>
 <!-- @docs-end -->
 

@@ -41,7 +41,7 @@ from urllib.parse import urljoin
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "_site"
 PROXY = "https://proxy.golang.org/github.com/bogie-go/bogie/@latest"
-FALLBACK_VERSION = "v1.1.1"
+FALLBACK_VERSION = "v1.1.2"
 SKIP = {"_site", "_includes", "build.py", "README.md", ".git", ".github", ".claude"}
 
 # Sidebar order is also prev/next order.

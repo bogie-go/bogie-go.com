@@ -45,7 +45,7 @@
 <div class="table-wrap">
 <table>
 <tr><th>Command</th><th>Does</th></tr>
-<tr><td><code>bogie new NAME [--module=PATH] [--id=bigint|uuid] [--jobs]</code></td><td>Generates a new service in <code>./NAME</code>. <code>--id</code> picks the primary key scheme for the whole app: <code>bigint</code>, the default, or <code>uuid</code>. See <a href="models.html#ids">Id schemes</a>.</td></tr>
+<tr><td><code>bogie new NAME [--module=PATH] [--id=bigint|uuid] [--jobs]</code></td><td>Generates a new service in <code>./NAME</code>. <code>--id</code> picks the primary key scheme for the whole app: <code>bigint</code>, the default, or <code>uuid</code>. See <a href="models.html#ids">Id schemes</a>. <code>NAME</code> is lowercase letters, digits, underscores and hyphens, starting with a letter and not ending in a hyphen: <code>my-app</code> works as it does in <code>rails new</code>. It stays as typed for the directory, module and binary; the environment variables (<code>MY_APP_ENV</code>) and database names (<code>my_app_development</code>) use underscores.</td></tr>
 <tr><td><code>bogie version</code></td><td>Prints the version.</td></tr>
 <tr><td><code>bogie help</code></td><td>This text.</td></tr>
 </table>
