@@ -41,6 +41,13 @@
 <p>What each tagged release added or changed, newest first, in plain words. Each version links to its tag on GitHub, where the commit list lives. Changes marked <span class="badge-breaking">Breaking</span> can stop an existing app or setup working until you act; each one says what to do.</p>
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
+<section class="release" id="v1.1.2">
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.2">v1.1.2</a> <span class="release-date">12 Dec 2026</span></h2>
+<ul>
+  <li><code>bogie new</code> accepts hyphens in the app name, as <code>rails new my-app</code> does, so <code>bogie new bogie-console-demo</code> works. A name is lowercase letters, digits, underscores and hyphens, starts with a letter and does not end in a hyphen, and the error now says so. The name stays as typed for the directory, the Go module, the binary, the Docker image and the Kamal service. The environment variables and the Postgres databases take it with underscores, because a hyphen cannot go there: <code>bogie-console-demo</code> reads <code>BOGIE_CONSOLE_DEMO_ENV</code> and uses <code>bogie_console_demo_development</code>.</li>
+  <li>A name without a hyphen generates exactly what it did on v1.1.1, so existing apps and the book are untouched, and <code>bogie app:update</code> has nothing new to do for them. Nothing in the 1.0 compatibility promise changes.</li>
+</ul>
+</section>
 <section class="release" id="v1.1.1">
 <h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.1">v1.1.1</a> <span class="release-date">11 Dec 2026</span></h2>
 <ul>
