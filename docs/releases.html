@@ -41,6 +41,14 @@
 <p>What each tagged release added or changed, newest first, in plain words. Each version links to its tag on GitHub, where the commit list lives. Changes marked <span class="badge-breaking">Breaking</span> can stop an existing app or setup working until you act; each one says what to do.</p>
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
+<section class="release" id="v1.2.0">
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.2.0">v1.2.0</a> <span class="release-date">12 Dec 2026</span></h2>
+<ul>
+  <li>Adds opt-in WebSocket channels: <code>bogie g channel NAME</code> and <code>bogie d channel NAME</code>. <code>bogie new</code> stays unchanged (no WebSocket dependency until you ask for it). The first channel scaffolds <code>app/channels/</code> (a <code>Hub</code>, a three-method <code>Broadcaster</code> interface, and <code>PostgresBroadcaster</code> over Postgres <code>LISTEN/NOTIFY</code> with reconnect and a 7,500-byte payload guard, no Redis), pins <code>github.com/coder/websocket</code>, and mounts <code>/ws/NAME?room=...</code> via <code>gin.WrapH</code>. See <a href="channels.html">WebSocket channels</a>.</li>
+  <li>Adds <code>Procfile.dev</code>, <code>bin/dev</code> and <code>bogie dev</code>, backed by <code>goreman</code> pinned under <code>tool</code> in <code>go.mod</code> (development only, never compiled into the binary). Runs the server and the worker together with prefixed output and clean Ctrl-C shutdown; <code>bogie dev web</code> runs one process, and you can add your own lines to <code>Procfile.dev</code>.</li>
+  <li>Existing apps run <code>bogie app:update</code> to add <code>Procfile.dev</code>, <code>bin/dev</code> and the <code>goreman</code> tool pin; channels are opt-in via <code>bogie g channel</code>. Nothing in the 1.0 compatibility promise changes, and everything in the book works on v1.2.0. See <a href="upgrading.html#v1-2">Moving an app from v1.1.2 to v1.2.0</a>.</li>
+</ul>
+</section>
 <section class="release" id="v1.1.2">
 <h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.1.2">v1.1.2</a> <span class="release-date">12 Dec 2026</span></h2>
 <ul>

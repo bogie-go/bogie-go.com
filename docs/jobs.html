@@ -159,6 +159,7 @@ app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre>
 
 <h2>Running the worker</h2>
 <pre><code>bogie worker</code></pre>
+<p>To run the server and the worker together in one terminal, run <code>bin/dev</code> (or <code>bogie dev</code>): since v1.2.0, <code>Procfile.dev</code> lists both when jobs are enabled and Ctrl-C stops both cleanly.</p>
 <p>Or <code>make worker</code>. It is its own process, separate from <code>bogie server</code>, so a backlog in the queue never slows a request. In development <code>bogie worker</code> runs under Air and builds to its own binary, so it rebuilds and restarts on save independently of the server; <code>make worker</code> is one boot, no reload. River's own schema (the tables it needs to track jobs) is applied by <code>migrate</code>, through <code>rivermigrate</code>, not copied into <code>db/migrate</code>: it arrives the same way the app's own migrations do, at boot or with <code>bogie db:migrate</code>.</p>
 
 <p>The first <code>bogie db:migrate</code> after jobs are added applies River's schema before your own:</p>

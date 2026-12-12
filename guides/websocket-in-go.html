@@ -339,7 +339,7 @@ ok  	chat	0.013s</code></pre>
   <li>Plain <code>ws://</code> on localhost. On a real site you serve the page over HTTPS, and the page then uses <code>wss://</code>, which the page's one-line scheme check already handles.</li>
 </ul>
 <p>Good next steps that stay inside this program: add a name field and send JSON instead of plain text (<code>encoding/json</code> is covered in <a href="/go-with-ai/go-structs-methods-errors/">Chapter 4 of Learn Go with AI</a>), keep the last 20 messages in a slice and send them to new visitors, or drop the chat and use the same loop for a live counter or a "build finished" notice. For how a server like this is structured as a web program, <a href="/go-with-ai/go-web-api-net-http/">Chapter 6</a> covers <code>net/http</code> from scratch.</p>
-<p>A word on Bogie: Bogie generates JSON REST APIs, not WebSocket servers. This guide is plain Go that you can use in any project.</p>
+<p>A word on Bogie: this guide is plain Go that you can use in any project. If you are building inside a Bogie app and want multi-server rooms over Postgres <code>LISTEN/NOTIFY</code> without Redis, <code>bogie g channel</code> scaffolds that on top of <code>coder/websocket</code>; see <a href="/docs/channels.html">WebSocket channels</a>.</p>
 
 <h2>FAQ</h2>
 <h3>Does Go's standard library have WebSockets?</h3>

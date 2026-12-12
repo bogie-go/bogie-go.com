@@ -230,6 +230,14 @@ bogie app:update</code></pre>
 <pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.1.2</code></pre>
 <p><strong>Following the book.</strong> v1.1.2 works with everything the book shows, as v1.1.1 does. Nothing the book prints changes.</p>
 
+<h2 id="v1-2">Moving an app from v1.1.2 to v1.2.0</h2>
+<p>v1.2.0 adds <code>Procfile.dev</code>, <code>bin/dev</code> and <code>bogie dev</code> (via <code>goreman</code> pinned as a <code>go tool</code>), plus opt-in WebSocket channels via <a href="channels.html"><code>bogie g channel</code></a>. Nothing in the 1.0 compatibility promise changes. To bring <code>Procfile.dev</code> and <code>bin/dev</code> into an existing app:</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.2.0
+bogie app:update --pretend   # see the plan
+bogie app:update</code></pre>
+<p><code>app:update</code> creates <code>Procfile.dev</code> and <code>bin/dev</code>, adds the <code>goreman</code> tool pin to <code>go.mod</code>, updates <code>.gitignore</code> and <code>.dockerignore</code>, and leaves your code untouched. WebSockets are opt-in: run <code>bogie g channel NAME</code> only if the app needs them.</p>
+<p><strong>Following the book.</strong> v1.2.0 works with everything the book shows. Nothing the book prints changes, and <code>bin/dev</code> and channels are extras the book doesn't need.</p>
+
 </article>
 <!-- @docs-end -->
 

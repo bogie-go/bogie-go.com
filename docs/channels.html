@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogie WebSocket channels: multi-server pub/sub on Postgres LISTEN/NOTIFY</title>
+<meta name="description" content="Opt-in Go WebSocket channels with bogie g channel. Plain http.Handler endpoints on coder/websocket with a Hub and Postgres LISTEN/NOTIFY broadcaster, no Redis.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/docs/channels.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Bogie WebSocket channels: multi-server pub/sub on Postgres LISTEN/NOTIFY">
+<meta property="og:description" content="Opt-in Go WebSocket channels with bogie g channel. Plain http.Handler endpoints on coder/websocket with a Hub and Postgres LISTEN/NOTIFY broadcaster, no Redis.">
+<meta property="og:url" content="https://bogie-go.com/docs/channels.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bogie WebSocket channels: multi-server pub/sub on Postgres LISTEN/NOTIFY">
+<meta name="twitter:description" content="Opt-in Go WebSocket channels with bogie g channel. Plain http.Handler endpoints on coder/websocket with a Hub and Postgres LISTEN/NOTIFY broadcaster, no Redis.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "WebSocket channels", "description": "Opt-in Go WebSocket channels with bogie g channel. Plain http.Handler endpoints on coder/websocket with a Hub and Postgres LISTEN/NOTIFY broadcaster, no Redis.", "url": "https://bogie-go.com/docs/channels.html", "dateModified": "2026-12-12", "inLanguage": "en", "author": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "proficiencyLevel": "Beginner"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://bogie-go.com/docs/"}, {"@type": "ListItem", "position": 3, "name": "WebSocket channels", "item": "https://bogie-go.com/docs/channels.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @docs-start -->
+<article>
+<p class="guide-eyebrow">{{SECTION}}</p>
+<h1>WebSocket channels</h1>
+<p>Since v1.2.0, <code>bogie g channel NAME</code> adds a plain-Go WebSocket endpoint mounted on your existing server at <code>/ws/NAME?room=...</code>. It is opt-in: <code>bogie new</code> writes none of it and adds no WebSocket dependency until you generate your first channel.</p>
+
+<p>Messages fan out across every server running your app through Postgres <code>LISTEN/NOTIFY</code>, using the database you already have. There is no Redis to run or pay for, and no Bogie runtime imported into your binary.</p>
+
+<h2>Generate a channel</h2>
+<pre><code class="language-sh">bogie g channel chat</code></pre>
+<p>The first time you run <code>bogie g channel</code> in an app, Bogie writes the shared <code>app/channels/</code> package, pins <code>github.com/coder/websocket</code> in <code>go.mod</code>, wires the hub into <code>app/application.go</code> (above <code>// bogie:wire</code>, and closed first in <code>Application.Close()</code>), and creates your channel:</p>
+<ul>
+  <li><code>app/channels/channels.go</code>: <code>Start</code>, <code>Topic</code> and <code>Room</code> helpers.</li>
+  <li><code>app/channels/hub.go</code>: tracks open WebSocket connections by topic and writes broadcasts to each connection, with slow-client protection and origin checks.</li>
+  <li><code>app/channels/broadcaster.go</code>: the three-method <code>Broadcaster</code> interface, <code>MaxPayload</code> (7,500 bytes), and <code>MemoryBroadcaster</code> for fast unit tests.</li>
+  <li><code>app/channels/postgres.go</code>: <code>PostgresBroadcaster</code>, using a dedicated <code>pgx.Conn</code> for <code>LISTEN</code> with automatic reconnect and re-<code>LISTEN</code>.</li>
+  <li><code>app/channels/chat_channel.go</code> and <code>chat_channel_test.go</code>: your channel handler and Ginkgo spec, mounted at <code>/ws/chat</code> in <code>app/controllers/routes.go</code> via <code>gin.WrapH</code>.</li>
+</ul>
+<p>A second <code>bogie g channel live_scores</code> adds only <code>live_scores_channel.go</code>, its test and its route wiring. <code>bogie d channel chat</code> removes that channel's files and wiring lines while leaving the shared <code>app/channels/</code> package in place.</p>
+
+<h2>Connect from a client</h2>
+<p>A client connects to <code>/ws/&lt;name&gt;?room=&lt;room&gt;</code>. With no <code>room</code> query parameter it joins <code>lobby</code>. Room names allow up to 64 letters, digits, <code>.</code>, <code>-</code> and <code>_</code>.</p>
+<pre><code class="language-sh">const ws = new WebSocket("ws://localhost:8080/ws/chat?room=lobby")
+ws.onmessage = (e) =&gt; console.log(e.data)
+ws.send("hello")</code></pre>
+<p>Each channel prefixes its topics with the channel name (<code>chat:lobby</code>), so two channels never collide on the same room name.</p>
+
+<h2>Anatomy of a generated channel</h2>
+<p>Gin stops at <code>app/controllers/</code>, just like everywhere else in a Bogie app. A channel is an ordinary <code>http.Handler</code> with three methods you own and edit:</p>
+<pre><code class="language-go">func (ch *ChatChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	room, err := Room(r, "lobby")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	ch.Hub.Serve(w, r, Topic("chat", room), ch.Received)
+}
+
+func (ch *ChatChannel) Received(ctx context.Context, topic string, msg []byte) error {
+	return ch.Hub.Broadcast(ctx, topic, msg)
+}
+
+func (ch *ChatChannel) Broadcast(ctx context.Context, room string, payload []byte) error {
+	return ch.Hub.Broadcast(ctx, Topic("chat", room), payload)
+}</code></pre>
+<ul>
+  <li><strong>Auth and room checks go in <code>ServeHTTP</code></strong>, before <code>ch.Hub.Serve</code> upgrades the connection. A refusal there is a plain HTTP status (<code>401</code>, <code>403</code>, <code>400</code>).</li>
+  <li><strong>Incoming messages go to <code>Received</code></strong> in order. Validate, save to Postgres or reshape the payload before broadcasting. Returning an error logs it and keeps the client connected.</li>
+  <li><strong>Server-side pushes call <code>Broadcast</code></strong> from anywhere the channel is passed: a controller after a write, a service, or a <a href="jobs.html">background job</a> when it finishes.</li>
+</ul>
+
+<h2>Multi-server pub/sub without Redis</h2>
+<p>When your app runs behind a load balancer on two or more servers, a client connected to server A still receives messages published on server B. <code>PostgresBroadcaster</code> opens one dedicated <code>pgx.Conn</code> (outside the query pool) to <code>LISTEN</code> on Postgres, reconnects with backoff if the connection drops, and re-subscribes active topics automatically.</p>
+
+<p>Postgres caps <code>NOTIFY</code> payloads at 8,000 bytes. Bogie enforces <code>MaxPayload = 7500</code> (after wrapping with the topic) and returns <code>ErrPayloadTooLarge</code> above that limit. For large payloads, broadcast the record id and let the client fetch the full object over HTTP.</p>
+
+<p>If an app later outgrows Postgres <code>LISTEN/NOTIFY</code> (thousands of messages a second or larger payloads), the <code>Hub</code> only depends on the three-method <code>Broadcaster</code> interface:</p>
+<pre><code class="language-go">type Broadcaster interface {
+	Publish(ctx context.Context, topic string, payload []byte) error
+	Subscribe(ctx context.Context, topic string, fn func(payload []byte)) (unsubscribe func(), err error)
+	Close() error
+}</code></pre>
+<p>Write one file backed by Redis or NATS and swap the single constructor call in <code>channels.Start</code>; no channel or controller changes.</p>
+
+<h2>Testing channels</h2>
+<p>Generated channel specs use <code>MemoryBroadcaster</code>, which delivers synchronously in memory and enforces the same <code>MaxPayload</code> limit as Postgres so tests stay fast without needing a second server. For end-to-end verification across processes, boot two instances against Postgres and publish on one while subscribed on the other.</p>
+</article>
+<!-- @docs-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
