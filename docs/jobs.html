@@ -119,36 +119,32 @@ func (w *SendWelcomeWorker) Work(ctx context.Context, job *river.Job[SendWelcome
 // bogie:jobs</code></pre>
 
 <h2 id="periodic">Periodic jobs</h2>
-<p>Since v0.7.0, <code>--every</code> also registers the job as a River periodic job on a cron schedule:</p>
-<pre><code>bogie g job daily_digest --every "0 9 * * *"</code></pre>
+<p>Since v1.2.1, recurring job schedules live in <code>config/recurring.yml</code>, keyed by environment the way Rails 8's Solid Queue file is. <code>--every</code> or <code>--interval</code> writes the same plain job as <code>g job</code> and adds an entry under <code>production:</code>:</p>
+<pre><code>bogie g job daily_digest --every "0 9 * * *"
+bogie g job cleanup_sessions --interval 15m</code></pre>
 <pre><code>      create  app/jobs/daily_digest.go
       create  app/jobs/daily_digest_test.go
       insert  app/jobs/jobs.go: registered += add(workers, &amp;DailyDigestWorker{Log: log})
-      insert  app/jobs/jobs.go: periodic = append(periodic, DailyDigestPeriodic())
-         run  go get github.com/robfig/cron/v3@v3.0.1</code></pre>
-<p>Without <code>--every</code>, <code>g job</code> still writes the worker and the same one registration line as before. The schedule is robfig/cron's <code>ParseStandard</code>: five fields (minute, hour, day of month, month, day of week), a descriptor such as <code>@daily</code> or <code>@every 1h</code>, and an optional <code>CRON_TZ=UTC</code> prefix. With no prefix it is the process's local time. <code>0 9 * * *</code> is 09:00 every day. Generated apps that use <code>--every</code> gain <code>github.com/robfig/cron/v3</code>.</p>
-<p>The generator writes a <code>DailyDigestPeriodic</code> helper in the job file and a second line above <code>// bogie:jobs</code>. <code>jobs.Workers</code> returns that slice, and <code>app/application.go</code> sets <code>river.Config.PeriodicJobs</code>:</p>
-<pre><code>registered += add(workers, &amp;DailyDigestWorker{Log: log})
-periodic = append(periodic, DailyDigestPeriodic())
-// bogie:jobs</code></pre>
-<pre><code>func DailyDigestPeriodic() *river.PeriodicJob {
-	schedule, err := cron.ParseStandard("0 9 * * *")
-	if err != nil {
-		// bogie g job only writes an expression ParseStandard accepts.
-		panic(err)
-	}
-	return river.NewPeriodicJob(
-		schedule,
-		func() (river.JobArgs, *river.InsertOpts) {
-			return DailyDigestArgs{}, nil
-		},
-		&amp;river.PeriodicJobOpts{RunOnStart: false},
-	)
-}</code></pre>
-<p><code>RunOnStart</code> is off, so a deploy or a new leader does not enqueue one immediately. Enqueue one by hand the same way as any other job, with <code>Insert</code>. River elects one leader per database and schema, and only that client inserts periodic jobs, so several worker processes do not each enqueue a copy. The web process never starts its River client, so it does not lead. The leader holds the schedule in memory, so after a restart the new leader starts from the current time and a run can be skipped.</p>
-<p>An app generated before v0.7.0 has no periodic slice for the schedule line to append to. <code>--every</code> then stops, before any write, and says to run <code>bogie app:update</code>. See <a href="upgrading.html#v0-7">Upgrading an app</a>.</p>
-<p><code>--pretend</code> with <code>--every</code> prints the create and insert lines, including <code>periodic = append(...)</code>, and writes nothing: no files, no registration edit, no <code>go get</code>.</p>
-<p><code>bogie d job daily_digest</code> removes the schedule line with the worker.</p>
+      insert  config/recurring.yml: production.daily_digest</code></pre>
+<p>The two flags cannot be used together; that is checked before anything is written. Without either, <code>g job</code> writes the worker and its one registration line, and schedules nothing. Since v0.7.0 and until v1.2.0, <code>--every</code> wrote the schedule in Go instead: a <code>DailyDigestPeriodic</code> helper and a <code>periodic = append(periodic, DailyDigestPeriodic())</code> line above <code>// bogie:jobs</code>. A job an older Bogie scheduled that way keeps working.</p>
+<p>The file is keyed by environment:</p>
+<pre><code># config/recurring.yml
+production:
+  daily_digest:
+    cron: "0 9 * * *"
+  cleanup_sessions:
+    interval: 15m
+  us_daily_digest:
+    job: daily_digest            # the kind to enqueue; default the entry's name
+    cron: "CRON_TZ=America/New_York 0 9 * * *"
+    run_on_start: true           # default false</code></pre>
+<p>The top-level keys are exactly <code>development</code>, <code>test</code> and <code>production</code>. Only the running environment's section is scheduled, so a <code>production:</code> job never fires on a laptop; to try one locally, copy its entry under <code>development:</code>. Staging runs with production behaviour, so it runs <code>production:</code>. Edit the file by hand freely: any job registered in <code>app/jobs/jobs.go</code> can be scheduled, and an entry's name is its periodic job's ID.</p>
+<p><code>cron</code> is robfig/cron's <code>ParseStandard</code>: five fields (minute, hour, day of month, month, day of week), a descriptor such as <code>@daily</code> or <code>@every 1h</code>, and an optional <code>CRON_TZ=UTC</code> prefix. With no prefix it is the process's local time. <code>0 9 * * *</code> is 09:00 every day. <code>interval</code> is a positive Go duration such as <code>15m</code>. Give exactly one. Apps with jobs require <code>github.com/robfig/cron/v3</code> and <code>gopkg.in/yaml.v3</code>.</p>
+<p><code>app/jobs/recurring.go</code> reads the file: <code>jobs.LoadRecurring</code> checks every section and returns the running environment's jobs, which <code>app/application.go</code> adds to any schedule written in Go before setting <code>river.Config.PeriodicJobs</code>. A bad entry in any section (an unknown environment such as <code>prod:</code> or an unknown field, an unregistered job, both or neither of <code>cron</code> and <code>interval</code>, a bad schedule, malformed YAML) makes the app refuse to boot with a named error. <code>app/jobs/jobs_test.go</code> loads the app's own file in all three environments, so <code>go test</code> and <code>bin/ci</code> catch it first. A missing file or section means no schedules.</p>
+<p><code>run_on_start</code> is off by default, so a deploy or a new leader does not enqueue one immediately. Enqueue one by hand the same way as any other job, with <code>Insert</code>. River elects one leader per database and schema, and only that client inserts periodic jobs, so several worker processes do not each enqueue a copy. The web process never starts its River client, so it does not lead. The leader holds the schedule in memory, so after a restart the new leader starts from the current time and a run can be skipped.</p>
+<p>An app with jobs generated before v1.2.1 has no <code>app/jobs/recurring.go</code> to read the file. <code>--every</code> or <code>--interval</code> then stops, before any write, and says to run <code>bogie app:update</code>. See <a href="upgrading.html#v1-2-1">Upgrading an app</a>.</p>
+<p><code>--pretend</code> with <code>--every</code> or <code>--interval</code> prints the create and insert lines, including <code>insert  config/recurring.yml: production.daily_digest</code>, and writes nothing: no files, no registration edit, no change to <code>config/recurring.yml</code>.</p>
+<p><code>bogie d job daily_digest</code> removes the job's entries from <code>config/recurring.yml</code> with the worker, and the schedule line too if the job has one from before v1.2.1.</p>
 
 <h2>Enqueuing</h2>
 <p>From anywhere that holds the application, including inside a transaction so the job commits with the row it depends on or not at all:</p>
@@ -171,7 +167,7 @@ time=2026-11-05T08:59:36.115+07:00 level=INFO msg="River client started" service
 
 <h2>Removing one</h2>
 <pre><code>bogie d job send_welcome</code></pre>
-<p>Removes the file and the registration line. If the job was registered with <code>--every</code>, the periodic line is removed with it; any other job's lines are left alone.</p>
+<p>Removes the file and the registration line. If the job is scheduled in <code>config/recurring.yml</code>, its entries there are removed with it, and so is a periodic line from before v1.2.1; any other job's entries and lines are left alone.</p>
 </article>
 <!-- @docs-end -->
 
