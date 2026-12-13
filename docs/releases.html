@@ -41,6 +41,16 @@
 <p>What each tagged release added or changed, newest first, in plain words. Each version links to its tag on GitHub, where the commit list lives. Changes marked <span class="badge-breaking">Breaking</span> can stop an existing app or setup working until you act; each one says what to do.</p>
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
+<section class="release" id="v1.2.1">
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.2.1">v1.2.1</a> <span class="release-date">13 Dec 2026</span></h2>
+<ul>
+  <li>Adds Rails 8-style recurring jobs: an app with jobs gets <code>config/recurring.yml</code>, keyed by environment like Solid Queue's file. The top-level keys are exactly <code>development</code>, <code>test</code> and <code>production</code>, and only the running environment's section is scheduled, so a <code>production:</code> job never fires on a laptop. Staging runs with production behaviour, so it runs <code>production:</code>. Each entry has exactly one of <code>cron</code> (robfig/cron's standard form) or <code>interval</code> (a Go duration such as <code>15m</code>), plus an optional <code>job</code> (the kind to enqueue, default the entry's name) and <code>run_on_start</code> (default off). See <a href="jobs.html#periodic">Background jobs</a>.</li>
+  <li><code>bogie g job NAME --every "0 9 * * *"</code> now writes a plain job and adds its entry under <code>production:</code> in <code>config/recurring.yml</code>, instead of a <code>NamePeriodic()</code> helper and a <code>periodic = append(...)</code> line. The new <code>--interval 15m</code> does the same with an interval; the two flags cannot be used together, and that is checked before anything is written.</li>
+  <li>A bad file fails fast: <code>app/jobs/recurring.go</code> checks every section at boot (an unknown environment or field, an unregistered job, both or neither of <code>cron</code> and <code>interval</code>, a bad schedule, malformed YAML), and the app refuses to start with a named error. <code>app/jobs/jobs_test.go</code> checks the app's own file in all three environments, so <code>go test</code> and <code>bin/ci</code> catch it first.</li>
+  <li><code>bogie d job NAME</code> removes the job's entries from <code>config/recurring.yml</code> (every entry named for it or with <code>job: NAME</code>, in any section) along with the worker.</li>
+  <li>Backwards compatible: a schedule an older Bogie wrote in Go (<code>DailyDigestPeriodic()</code> and its <code>periodic = append(...)</code> line) keeps working, and <code>bogie d job</code> removes that line too. <code>jobs.Workers</code> keeps its three return values. Existing apps with jobs run <code>bogie app:update</code> to add <code>config/recurring.yml</code>, <code>app/jobs/recurring.go</code> and <code>app/jobs/recurring_test.go</code>. Nothing in the 1.0 compatibility promise changes, and everything in the book works on v1.2.1. See <a href="upgrading.html#v1-2-1">Moving an app from v1.2.0 to v1.2.1</a>.</li>
+</ul>
+</section>
 <section class="release" id="v1.2.0">
 <h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.2.0">v1.2.0</a> <span class="release-date">12 Dec 2026</span></h2>
 <ul>

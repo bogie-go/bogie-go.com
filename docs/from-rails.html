@@ -101,6 +101,7 @@
 <tr><td><code>app/models/post.rb</code></td><td><code>app/models/post.go</code> + <code>db/adapter/posts.go</code> + <code>db/queries/posts.sql</code></td><td>Split in three: the type and its validations; the store methods; the SQL. See below.</td></tr>
 <tr><td><code>app/views/posts/*.json.jbuilder</code></td><td><code>app/views/posts.go</code></td><td>Request and response structs. A model type never doubles as a wire type.</td></tr>
 <tr><td><code>app/jobs/send_welcome_job.rb</code></td><td><code>app/jobs/send_welcome.go</code></td><td>An <code>Args</code> struct and a <code>Worker</code>, registered in <code>app/jobs/jobs.go</code>.</td></tr>
+<tr><td><code>config/recurring.yml</code> (Solid Queue)</td><td><code>config/recurring.yml</code></td><td>Since v1.2.1. The same file name, keyed by environment (<code>development</code>, <code>test</code>, <code>production</code>); River enqueues the running environment's entries. <code>bogie g job NAME --every "0 9 * * *"</code> or <code>--interval 15m</code> adds one under <code>production:</code>. See <a href="jobs.html#periodic">Background jobs</a>.</td></tr>
 <tr><td><code>app/services/</code></td><td><code>app/services/&lt;name&gt;/</code></td><td>One package per service, <code>ctx</code> first, knows nothing about HTTP.</td></tr>
 <tr><td><code>app/helpers/</code>, <code>lib/utils.rb</code></td><td>none</td><td>Rule 6: no <code>util</code>, <code>helpers</code> or <code>common</code>. A package is named for what it provides.</td></tr>
 <tr><td><code>app/controllers/concerns/</code></td><td>none</td><td>Compose with plain functions and small interfaces.</td></tr>
@@ -229,7 +230,7 @@ app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre></td>
 </tr>
 </table>
 </div>
-<p>Add jobs with <code>bogie new blog --jobs</code>, or later with <code>bogie g job send_welcome</code> (the first job on an app that has none adds River first). A periodic job takes <code>--every "0 9 * * *"</code>. Run the worker with <code>bogie worker</code>. See <a href="jobs.html">Background jobs</a>.</p>
+<p>Add jobs with <code>bogie new blog --jobs</code>, or later with <code>bogie g job send_welcome</code> (the first job on an app that has none adds River first). A recurring job takes <code>--every "0 9 * * *"</code> or, since v1.2.1, <code>--interval 15m</code>; either writes its schedule under <code>production:</code> in <code>config/recurring.yml</code>, the file Rails 8 uses with Solid Queue. Run the worker with <code>bogie worker</code>. See <a href="jobs.html">Background jobs</a>.</p>
 
 <h2>In the code</h2>
 <div class="table-wrap">
