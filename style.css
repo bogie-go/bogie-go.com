@@ -195,6 +195,7 @@ th { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-tra
 tbody.mono { font-family: var(--mono); }
 td.from { color: var(--muted); }
 tr:last-child td { border-bottom: 0; }
+@media (max-width: 700px) { table.compare { min-width: 720px; } }  /* four columns: scroll sideways instead of squeezing */
 
 /* in the box */
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 48px 40px; }
