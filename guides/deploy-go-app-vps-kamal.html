@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to deploy a Golang API to a VPS with Docker and Kamal</title>
-<meta name="description" content="Deploy a Go API to your own server with Docker and Kamal: Dockerfile, config, secrets, a staging copy, zero-downtime deploys, and fixes for common errors.">
+<title>Golang Docker deploy to a VPS with Kamal</title>
+<meta name="description" content="Deploy a Go API to a VPS with Docker and Kamal: Dockerfile, deploy.yml, secrets, staging and production, and a kamal deploy with no dropped requests.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <link rel="canonical" href="https://bogie-go.com/guides/deploy-go-app-vps-kamal.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Bogie">
-<meta property="og:title" content="How to deploy a Golang API to a VPS with Docker and Kamal">
-<meta property="og:description" content="Deploy a Go API to your own server with Docker and Kamal: Dockerfile, config, secrets, a staging copy, zero-downtime deploys, and fixes for common errors.">
+<meta property="og:title" content="Golang Docker deploy to a VPS with Kamal">
+<meta property="og:description" content="Deploy a Go API to a VPS with Docker and Kamal: Dockerfile, deploy.yml, secrets, staging and production, and a kamal deploy with no dropped requests.">
 <meta property="og:url" content="https://bogie-go.com/guides/deploy-go-app-vps-kamal.html">
 <meta property="og:image" content="https://bogie-go.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How to deploy a Golang API to a VPS with Docker and Kamal">
-<meta name="twitter:description" content="Deploy a Go API to your own server with Docker and Kamal: Dockerfile, config, secrets, a staging copy, zero-downtime deploys, and fixes for common errors.">
+<meta name="twitter:title" content="Golang Docker deploy to a VPS with Kamal">
+<meta name="twitter:description" content="Deploy a Go API to a VPS with Docker and Kamal: Dockerfile, deploy.yml, secrets, staging and production, and a kamal deploy with no dropped requests.">
 <meta name="twitter:image" content="https://bogie-go.com/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "How to deploy a Go API to a VPS with Kamal", "name": "How to deploy a Golang API to a VPS with Docker and Kamal", "description": "Deploy a Go API to your own server with Docker and Kamal: Dockerfile, config, secrets, a staging copy, zero-downtime deploys, and fixes for common errors.", "url": "https://bogie-go.com/guides/deploy-go-app-vps-kamal.html", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "deploy go app to vps, how to deploy golang api, kamal deploy go, deploy go app docker", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/deploy-go-app-vps-kamal.html", "proficiencyLevel": "Beginner"},{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How much does the server cost?", "acceptedAnswer": {"@type": "Answer", "text": "It depends on the provider, so this guide quotes no price. In the Bogie book, a rented server with 2 virtual CPUs and 4 GB of memory ran a whole shop, staging and production together."}},{"@type": "Question", "name": "Do I need Ruby to use Kamal?", "acceptedAnswer": {"@type": "Answer", "text": "Kamal is a Ruby program, installed with gem install kamal. Without Ruby, Kamal's documentation shows how to run it from a Docker image."}},{"@type": "Question", "name": "Does a Kamal deploy cause downtime?", "acceptedAnswer": {"@type": "Answer", "text": "No. Kamal starts the new container beside the old one and switches traffic only after the new one passes its health check."}},{"@type": "Question", "name": "Can I roll back a bad deploy?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Kamal keeps the previous images on the server. Run kamal rollback with the full 40-character commit hash. It cannot undo a database migration that already ran."}}]},{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"},{"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"},{"@type": "ListItem", "position": 3, "name": "How to deploy a Go API to a VPS with Kamal", "item": "https://bogie-go.com/guides/deploy-go-app-vps-kamal.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"How to deploy a Golang API to a VPS with Docker and Kamal","name":"Golang Docker deploy to a VPS with Kamal","description":"Deploy a Go API to a VPS with Docker and Kamal: Dockerfile, deploy.yml, secrets, staging and production, and a kamal deploy with no dropped requests.","url":"https://bogie-go.com/guides/deploy-go-app-vps-kamal.html","datePublished":"2026-12-15","dateModified":"2026-12-15","inLanguage":"en","author":{"@type":"Person","name":"Roonglit Chareonsupkul"},"publisher":{"@type":"Organization","name":"Bogie","url":"https://bogie-go.com/"},"image":"https://bogie-go.com/og.png","keywords":"golang docker deploy, kamal deploy, deploy go app to vps, how to deploy golang api, deploy go app docker","isPartOf":{"@id":"https://bogie-go.com/#site"},"about":{"@id":"https://bogie-go.com/#app"},"mainEntityOfPage":"https://bogie-go.com/guides/deploy-go-app-vps-kamal.html","proficiencyLevel":"Beginner"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How much does the server cost?","acceptedAnswer":{"@type":"Answer","text":"It depends on the provider, so this guide quotes no price. In the Bogie book, a rented server with 2 virtual CPUs and 4 GB of memory ran a whole shop, staging and production together."}},{"@type":"Question","name":"Do I need Ruby to use Kamal?","acceptedAnswer":{"@type":"Answer","text":"Kamal is a Ruby program, and you install it with gem install kamal. If you do not have Ruby, Kamal's documentation shows how to run it from a Docker image instead."}},{"@type":"Question","name":"Which port and health check path does the app need?","acceptedAnswer":{"@type":"Answer","text":"In this guide the app listens on port 8080 and answers /healthz, so deploy.yml sets app_port: 8080 and healthcheck.path: /healthz. Kamal's own defaults are port 80 and the path /up."}},{"@type":"Question","name":"What is the difference between staging and production?","acceptedAnswer":{"@type":"Answer","text":"config/deploy.yml is staging, and a plain kamal deploy goes there. config/deploy.production.yml is a short overlay on it, reached only with kamal deploy -d production, and .kamal/secrets.production holds production's secrets."}},{"@type":"Question","name":"Does a Kamal deploy cause downtime?","acceptedAnswer":{"@type":"Answer","text":"No. Kamal starts the new container beside the old one and switches traffic only after the new one passes its health check."}},{"@type":"Question","name":"Can I roll back a bad deploy?","acceptedAnswer":{"@type":"Answer","text":"Yes. Kamal keeps the previous images on the server. Run kamal app containers to list them, then kamal rollback with the full 40-character commit hash. A rollback cannot undo a database migration that already ran."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bogie","item":"https://bogie-go.com/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://bogie-go.com/guides/"},{"@type":"ListItem","position":3,"name":"Golang Docker deploy to a VPS with Kamal","item":"https://bogie-go.com/guides/deploy-go-app-vps-kamal.html"}]}]}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
 <script>
@@ -37,139 +37,258 @@
 <!-- @guide-start -->
 <article>
 <p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
-<h1>How to deploy a Go API to a VPS with Kamal</h1>
+<h1>How to deploy a Golang API to a VPS with Docker and Kamal</h1>
 
-<p>In this guide you put a small Go API on a server you rent, behind HTTPS, with Docker and Kamal. Kamal builds your app into an image, copies it to the server, and switches traffic to each new version without dropping requests. It is not a free deploy: you need a small virtual server (a VPS) that you pay for.</p>
+<p>In this guide you put a small Go API on a server you rent, behind HTTPS, with Docker and Kamal. Kamal builds your app into an image, copies it to the server, and switches traffic to each new version without dropping requests. You need a small virtual server (a VPS) that you pay for.</p>
+<p>The files below are the ones <code>bogie new myapi</code> generates, for an app named <code>myapi</code>, with the blanks filled in with example values. The Dockerfile and the Kamal config are plain Docker and plain Kamal, so you can write them by hand for any Go service that behaves the same way: it listens on port 8080 and answers <code>/healthz</code>. Long comments in the generated files are left out here.</p>
 
 <h2>What you need</h2>
 <ul>
   <li><strong>A small VPS.</strong> Rent one from any provider, such as Hetzner, DigitalOcean or Linode. Pick a recent Ubuntu and add your SSH key when you create it, so Kamal can log in. In the book, 2 virtual CPUs and 4 GB of memory ran a whole shop, staging and production together. Check the provider's own page for the price.</li>
-  <li><strong>A domain name</strong> you control, with an <code>A</code> record for each name pointing at the server's IP address.</li>
+  <li><strong>A domain name</strong> you control. This guide uses <code>api.example.com</code> for production and <code>staging-api.example.com</code> for staging. Use names on your own domain, and create an <code>A</code> record for each, pointing at the server's IP address.</li>
   <li><strong>Docker</strong> on your own machine, and an account at a registry such as Docker Hub. Kamal builds the image on your machine and pushes it there.</li>
   <li><strong>Kamal.</strong> It is a Ruby program: run <code>gem install kamal</code>. With no Ruby, Kamal's documentation shows how to run it from a Docker image. Check it with <code>kamal version</code>.</li>
 </ul>
 <p>Check you can reach the server (use your own address in place of <code>203.0.113.10</code> here and below):</p>
 <pre><code class="language-sh">ssh root@203.0.113.10</code></pre>
 <p>That is all the setup the server needs. Kamal installs the rest, including Docker.</p>
-<p>If your DNS provider can also proxy traffic (Cloudflare's orange cloud, for example), turn that off for these records, at least for the first deploy. Kamal's proxy gets a free HTTPS certificate from Let's Encrypt, and Let's Encrypt checks that your server answers for the name. A proxy in the way answers instead, and the check fails.</p>
-
-<h2>The example app</h2>
-<p>A Go API with two routes: <code>/</code> says hello, and <code>/healthz</code> answers <code>ok</code>. The health check matters: Kamal's proxy asks the app if it is up before it sends traffic.</p>
-<pre><code class="language-go">package main
-
-import (
-	"fmt"
-	"net/http"
-	"os"
-)
-
-func main() {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "ok")
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "hello from %s\n", os.Getenv("APP_ENV"))
-	})
-	http.ListenAndServe(":8080", mux)
-}</code></pre>
+<p>If your DNS provider can also proxy traffic (Cloudflare's orange cloud, for example), turn that off for these two records, at least for the first deploy. Kamal's proxy gets an HTTPS certificate from Let's Encrypt, and Let's Encrypt checks that your server answers for the name. A proxy in the way answers instead, and the check fails.</p>
 
 <h2>The Dockerfile</h2>
-<p>A Dockerfile builds your app into an image: a sealed package with the compiled program and everything it needs to run. Use two stages. The first compiles the program into a single file. The second copies only that file into a tiny Linux image, with no Go toolchain and no source code.</p>
-<pre><code>FROM golang:1.27-alpine AS builder
+<p>A Dockerfile builds your app into an image: a sealed package with the compiled program and everything it needs to run. This one has two stages. The first compiles the program into a single file. The second copies only that file, and the app's <code>config</code> directory, into a small Alpine Linux image, with no Go toolchain and no source code.</p>
+<pre><code class="language-dockerfile"># ONE IMAGE, several roles. `myapi` serves, `myapi worker` works the
+# queue and `myapi migrate` moves the schema, so a web container and a
+# job container are the same artifact started with different arguments,
+# and cannot be built from different commits.
+# go.mod decides the Go version:
+# with GOTOOLCHAIN=auto the builder fetches the toolchain go.mod names if
+# the base image's is older, so bumping Go is a go.mod edit, not two.
+FROM golang:1.27-alpine AS builder
+ENV GOTOOLCHAIN=auto
 WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hello .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/myapi .
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates tzdata &amp;&amp; adduser -D -u 10001 hello
-USER hello
-COPY --from=builder /out/hello /usr/local/bin/hello
-EXPOSE 8080
-ENTRYPOINT ["hello"]</code></pre>
-<p>This is the same shape as the Dockerfile Bogie generates. The <code>ENTRYPOINT</code> starts the program for you, which matters when you run commands inside the image.</p>
+RUN apk add --no-cache ca-certificates tzdata &amp;&amp; adduser -D -u 10001 myapi
+USER myapi
 
-<h2>The Kamal config</h2>
-<p>Make this file your <em>staging</em> setup: a plain <code>kamal deploy</code> goes there. Production gets a short second file that changes only what is different, and you reach it with <code>kamal deploy -d production</code>. That way the dangerous command is always the longer one to type.</p>
-<pre><code class="language-yaml">service: hello
-image: your-dockerhub-name/hello
+# The encrypted credentials travel with the image; the keys do NOT.
+# .dockerignore keeps them out of the build context entirely, and the key
+# arrives at runtime as MYAPI_MASTER_KEY. An image carrying both halves
+# leaks both. The whole config directory is copied because the layout varies:
+# development lives in config/credentials.yml.enc, while staging and
+# production each have config/credentials/&lt;name&gt;.yml.enc.
+COPY --from=builder /src/config /app/config
+WORKDIR /app
+
+COPY --from=builder /out/myapi /usr/local/bin/myapi
+EXPOSE 8080
+
+# No CMD: with no arguments this serves, reading MYAPI_ENV and
+# MYAPI_CREDENTIALS from the environment and the rest from the
+# credentials baked in above. The schema is compiled into the binary, so this
+# image is also the tool that inspects and rolls it back; there is no separate
+# goose binary to keep in step:
+#
+#   docker exec &lt;container&gt; myapi migrate status
+#   docker exec &lt;container&gt; myapi migrate down --yes
+ENTRYPOINT ["myapi"]</code></pre>
+<p>Two details matter later. The <code>ENTRYPOINT</code> is the program itself, so the same image serves when it starts with no arguments and works the job queue as <code>myapi worker</code>. And the image carries the <em>encrypted</em> credentials but never the key that opens them. The <code>.dockerignore</code> file keeps every key out of the build:</p>
+<pre><code># Keys never enter the build context. The encrypted files travel with the
+# image; the key arrives at runtime as an environment variable. An image
+# carrying both halves leaks both, and a key in the build context ends up in a
+# layer even if a later instruction deletes it.
+config/master.key
+config/credentials/*.key
+
+# Not used: configuration is the credentials file plus real environment
+# variables. Ignored anyway so a stray one can never be baked in.
+.env
+.env.*
+
+bin/
+tmp/
+Procfile.dev
+# The console and runner are development tools; the image never carries them
+# or the scripts in script/.
+.bogie/
+script/
+.git/
+.kamal/</code></pre>
+<p>The key files stay out of git and out of the Docker image. <code>config/credentials/*.key</code> is gitignored, and the lines above keep it out of the build context, so an image cannot carry both halves. The key reaches the running container as an environment variable instead.</p>
+
+<h2>The Kamal config: staging first</h2>
+<p>Make <code>config/deploy.yml</code> your <em>staging</em> setup: a plain <code>kamal deploy</code> goes there. Production gets a short second file that changes only what is different, and you reach it with <code>kamal deploy -d production</code>. That way the dangerous command is always the longer one to type.</p>
+<pre><code class="language-yaml"># config/deploy.yml
+service: myapi
+
+image: yourname/myapi
 
 servers:
   web:
     - 203.0.113.10
+  job:
+    hosts:
+      - 203.0.113.10
+    cmd: worker
 
 proxy:
   ssl: true
-  host: staging-api.example.com
+  hosts:
+    - staging-api.example.com
   app_port: 8080
   healthcheck:
     path: /healthz
+  response_timeout: 30
 
 registry:
-  username: your-dockerhub-name
+  username: your-docker-hub-username
   password:
     - KAMAL_REGISTRY_PASSWORD
 
 env:
-  clear:
-    APP_ENV: production
   secret:
-    - API_KEY</code></pre>
-<p>Two lines are worth a note. <code>app_port: 8080</code> tells the proxy where your app listens, because Kamal assumes port 80. And <code>healthcheck.path</code> points at <code>/healthz</code> because Kamal's own default is <code>/up</code>, which this app does not have. Staging runs with <code>APP_ENV: production</code> too, so production-only bugs show up there first.</p>
-<p>The production file keeps only the differences, here the host name:</p>
+    - MYAPI_MASTER_KEY
+  clear:
+    MYAPI_ENV: production
+    MYAPI_CREDENTIALS: staging
+    SERVER_ADDR: ":8080"
+
+builder:
+  arch: amd64
+
+aliases:
+  logs: app logs -f
+  shell: app exec --interactive --reuse "sh"
+  status: app exec --reuse -r web "wget -qO- http://localhost:8080/healthz"</code></pre>
+<p>The blanks to fill in are the server address (under both <code>servers.web</code> and <code>servers.job</code>), the staging host name, the image name, and your registry username. A few lines are worth a note:</p>
+<ul>
+  <li><code>app_port: 8080</code> tells the proxy which port the app listens on. Without it, Kamal assumes port 80.</li>
+  <li><code>healthcheck.path: /healthz</code> is there because Kamal's own default probe is <code>/up</code>, which this service does not have.</li>
+  <li><code>servers.job</code> runs the worker from the same image on the same server, so a web container and a job container cannot be built from different commits. The command is <code>worker</code>, not <code>myapi worker</code>: the image's entrypoint is already <code>myapi</code>, so writing it twice would start a second web server instead of the worker.</li>
+  <li>Staging runs with <code>MYAPI_ENV: production</code> too, the same as production: the same log format and the same startup checks. Only <code>MYAPI_CREDENTIALS</code> differs, and it picks which secrets the app uses. A bug that only shows up in production mode shows up in staging first.</li>
+</ul>
+<h3>Production is an overlay</h3>
+<p><code>config/deploy.production.yml</code> layers on top of <code>deploy.yml</code>. Hashes merge, so <code>env.clear</code> only needs the keys that differ. Arrays replace the staging value instead of adding to it, so the host named here replaces staging's host. Note that <code>deploy.yml</code> is staging, so an edit there without a matching one in the production file changes both.</p>
 <pre><code class="language-yaml"># config/deploy.production.yml
+service: myapi
+
+servers:
+  web:
+    - 203.0.113.10
+  job:
+    hosts:
+      - 203.0.113.10
+    cmd: worker
+
 proxy:
-  host: api.example.com</code></pre>
+  ssl: true
+  hosts:
+    - api.example.com
+
+env:
+  clear:
+    MYAPI_ENV: production
+    MYAPI_CREDENTIALS: production
+    SERVER_ADDR: ":8080"</code></pre>
 
 <h2>Secrets</h2>
-<p>Keep real values out of the Kamal files. The <code>env.secret</code> list above only names the secrets. Kamal reads their values from <code>.kamal/secrets</code>, and from <code>.kamal/secrets.production</code> when you deploy with <code>-d production</code>:</p>
-<pre><code class="language-sh">KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD
-API_KEY=$API_KEY</code></pre>
-<p>Each line reads a value from your shell, so export both before you deploy. Use a Docker Hub access token as the registry password. Do not commit the values. For a token secret, make a long random one with <code>openssl rand -hex 32</code>.</p>
-<p>Bogie goes one step further: each environment's secrets sit in an encrypted file in the repository, and only the key that opens it stays out of git.</p>
+<p>Real values stay out of the Kamal files. The <code>env.secret</code> list above only names a secret. Kamal reads the value from <code>.kamal/secrets</code> when you deploy to staging, and from <code>.kamal/secrets.production</code> when you deploy with <code>-d production</code>. These two files hold no secret values:</p>
+<pre><code class="language-sh"># .kamal/secrets
+MYAPI_MASTER_KEY=$(cat config/credentials/staging.key)
 
-<h2>Your first deploy</h2>
-<p>Install Docker on the server over SSH:</p>
-<pre><code class="language-sh">kamal server bootstrap</code></pre>
+KAMAL_REGISTRY_PASSWORD=$(go tool credentials get -e staging kamal.registry_password)</code></pre>
+<pre><code class="language-sh"># .kamal/secrets.production
+MYAPI_MASTER_KEY=$(cat config/credentials/production.key)
+
+KAMAL_REGISTRY_PASSWORD=$(go tool credentials get -e production kamal.registry_password)</code></pre>
+<p>The master key is read from <code>config/credentials/staging.key</code> (or <code>production.key</code>), and every other value comes from the encrypted credentials with <code>go tool credentials get</code>, a tool pinned in <code>go.mod</code>, so nothing else has to be installed. In a Bogie app, <code>make credentials ENV=staging</code> creates <code>config/credentials/staging.yml.enc</code>, the encrypted file, and <code>config/credentials/staging.key</code>, the key that opens it. The <code>.key</code> files are the one thing that is not in git, so copy each to your password manager before you need it. A lost production key means rotating every secret in the file.</p>
+
+<h2>Optional: run Postgres beside it</h2>
+<p>If your API needs a database and you have no other Postgres to point at, Kamal can run one on the same server as an <em>accessory</em>. Add this to <code>config/deploy.yml</code>:</p>
+<pre><code class="language-yaml">accessories:
+  db:
+    image: postgres:18
+    host: 203.0.113.10
+    env:
+      secret: [POSTGRES_PASSWORD]
+    directories: [data:/var/lib/postgresql]</code></pre>
+<p><code>host</code> pins the database to one machine, and <code>directories</code> keeps its files on the server's disk, outside the container, so they survive restarts and upgrades. Staging and production share this one Postgres, each with its own database inside it: <code>myapi_staging</code> and <code>myapi_production</code>.</p>
+<p>The accessory needs its password, so add one line to each secrets file, read from the credentials the same way:</p>
+<pre><code class="language-sh"># .kamal/secrets
+POSTGRES_PASSWORD=$(go tool credentials get -e staging postgres.password)</code></pre>
+<pre><code class="language-sh"># .kamal/secrets.production
+POSTGRES_PASSWORD=$(go tool credentials get -e production postgres.password)</code></pre>
+<p>Then put the password and the database URL in the decrypted staging credentials. The host in the URL is <code>myapi-db</code>: Kamal names the accessory's container after the service and the accessory, and containers on the same server find each other by name.</p>
+<pre><code class="language-yaml"># config/credentials/staging.yml.enc (decrypted)
+database:
+  url: postgres://postgres:A-LONG-RANDOM-PASSWORD@myapi-db:5432/myapi_staging
+token:
+  secret: OUTPUT-OF-openssl-rand-hex-32
+kamal:
+  registry_password: your-docker-hub-access-token
+postgres:
+  password: A-LONG-RANDOM-PASSWORD</code></pre>
+<p>Make the token secret new and long: the app refuses to boot in production mode, which includes staging, without one of at least 32 characters. <code>openssl rand -hex 32</code> prints 64 random hexadecimal characters. Do the same for production with <code>make credentials ENV=production</code>: its own database name, <code>myapi_production</code>, its own token secret and its own key. The <code>postgres.password</code>, and the password in <code>database.url</code>, must be the same in both files, because both environments share one Postgres server.</p>
+
+<h2>Your first deploy to staging</h2>
+<p>The web container needs its database to exist, and the Postgres accessory starts empty. So bring the server and the database up first, create the two databases, and then deploy. (With your own database elsewhere, skip the second and third commands.)</p>
+<pre><code class="language-sh">kamal server bootstrap
+kamal accessory boot db</code></pre>
+<p><code>server bootstrap</code> connects over SSH and installs Docker. <code>accessory boot db</code> starts the Postgres container. Now create the databases inside it. <code>--reuse</code> matters: it runs <code>psql</code> inside the database container that is already running. Without it, Kamal would start a brand-new, empty Postgres container just for the command.</p>
+<pre><code class="language-sh">kamal accessory exec db --reuse -i "psql -U postgres -c 'CREATE DATABASE myapi_staging'"
+kamal accessory exec db --reuse -i "psql -U postgres -c 'CREATE DATABASE myapi_production'"</code></pre>
 <p>Then run the first deploy:</p>
 <pre><code class="language-sh">kamal setup</code></pre>
-<p><code>kamal setup</code> does everything <code>kamal deploy</code> does, plus the one-time work, and it skips what is already running. It builds the image on your machine and pushes it to the registry, starts the proxy, pulls the image on the server, and starts your container. The proxy asks <code>/healthz</code> until it answers, and only then sends traffic.</p>
-<p>Open <code>https://staging-api.example.com</code>. Your app is there over HTTPS, with a real certificate.</p>
-<p>If your app needs a database, Kamal can run Postgres beside it as an <em>accessory</em>. Boot it, and create the database, before the first <code>kamal setup</code>. See <a href="/docs/own-postgres.html">Your own Postgres</a> and <a href="/docs/deploying.html">Deploying</a>.</p>
+<p><code>kamal setup</code> does everything <code>kamal deploy</code> does, plus the one-time work, and it skips what is already running. It builds the image on your machine and pushes it to the registry, starts the proxy, pulls the image on the server, and starts the web and job containers. The proxy asks <code>/healthz</code> until it answers, and only then sends traffic. Check it with the <code>status</code> alias from <code>deploy.yml</code>:</p>
+<pre><code class="language-sh">kamal status</code></pre>
+<p>It prints <code>ok</code>, from the web container's <code>/healthz</code>. The alias only asks the web role, because the job container serves no HTTP. To check the worker, read its log: <code>kamal app logs -r job</code> shows it starting and working jobs.</p>
+<p>Open <code>https://staging-api.example.com</code>. Your app is there over HTTPS, with a real certificate. To run one of the app's own commands inside the running web container, such as loading seed data in a Bogie app:</p>
+<pre><code class="language-sh">kamal app exec --reuse -r web "myapi db seed"</code></pre>
+<p><code>--reuse -r web</code> runs the command in the web container that is already up, directly, so you write the full command, <code>myapi db seed</code>. Without <code>--reuse</code>, Kamal starts a new container through the entrypoint, so you would write only <code>db seed</code>.</p>
 
-<h2>Staging first, then production</h2>
+<h2>Production</h2>
 <p>Production is the same, with <code>-d production</code>:</p>
 <pre><code class="language-sh">kamal setup -d production</code></pre>
-<p>The proxy is already running from staging, and Kamal sees that and skips it. From now on, ship every change to staging, look at it, then ship it to production:</p>
+<p>The proxy is already running from staging, and so is Postgres, and Kamal sees that and skips them. It deploys production's web and job containers behind <code>api.example.com</code>. From now on, ship every change to staging, look at it, then ship it to production:</p>
 <pre><code class="language-sh">kamal deploy
 kamal deploy -d production</code></pre>
 
-<h2>Zero-downtime deploys</h2>
+<h2>Deploys that do not drop requests</h2>
 <p>Change something small, commit it, and deploy. While the production deploy runs, keep a loop of requests going in another terminal:</p>
-<pre><code class="language-sh">while true; do curl -s -o /dev/null -w "%{http_code}\n" https://api.example.com/; sleep 0.2; done</code></pre>
-<p>It prints <code>200</code> the whole time. Kamal starts the new container <em>beside</em> the old one. The proxy asks the new one for <code>/healthz</code> until it answers, then sends new requests to it, lets the old one finish the requests it already has, and only then stops it. There is never a moment without a container answering.</p>
-<p>So keep <code>/healthz</code> to one question: is this process up and serving? If it also checked the database, a short hiccup would make every container look unhealthy at once, and the proxy would have nothing to send traffic to.</p>
+<pre><code class="language-sh">while true; do curl -s -o /dev/null -w "%{http_code}\n" https://api.example.com/healthz; sleep 0.2; done</code></pre>
+<p>It prints <code>200</code> the whole time. Kamal starts the new web container <em>beside</em> the old one. The proxy asks the new one for <code>/healthz</code> until it answers, then sends new requests to it, lets the old one finish the requests it already has, and only then stops it. There is never a moment without a container answering.</p>
+<p>So keep <code>/healthz</code> to one question: is this process up and serving? It touches nothing and allocates nothing. If it also checked the database, a short hiccup would make every container look unhealthy at once, and the proxy would have nothing healthy to send traffic to.</p>
+<p>The worker container restarts too. When it is told to stop, it drains: it stops taking new jobs, finishes the ones it is running, and exits. Jobs that were waiting stay in Postgres, and the new worker picks them up.</p>
 
 <h3>Roll back a bad deploy</h3>
 <p>Kamal keeps the previous images on the server, so going back is one command. List the versions, each tagged with its git commit:</p>
 <pre><code class="language-sh">kamal app containers -d production</code></pre>
 <p>Then roll back to the one you want:</p>
-<pre><code class="language-sh">kamal rollback FULL-COMMIT-HASH -d production</code></pre>
-<p>Use the full 40-character commit hash, as <code>kamal app containers</code> lists it. The short 7-character form is not enough. A rollback is a deploy of the old image, with the same health check, so it does not drop requests either. It cannot undo a database migration that already ran, so write each migration to be safe for the code before it: add a column, deploy, and only rely on it in a later deploy.</p>
+<pre><code class="language-sh">kamal rollback &lt;full-commit-hash&gt; -d production</code></pre>
+<p>Use the full 40-character commit hash, as <code>kamal app containers</code> lists it. The short 7-character form is not enough. A rollback is a deploy of the old image, with the same health check and the same switch, so it does not drop requests either.</p>
+<p>It cannot undo a database migration that already ran: the old code starts against the new schema. So write each migration to be safe for the code before it. Add a column, deploy, and only rely on it in a later deploy, and never rename or drop a column the running code still reads. If a migration really must be undone, the image is also the migration tool:</p>
+<pre><code class="language-sh">kamal app exec --reuse -r web "myapi migrate down --yes" -d production</code></pre>
 
 <h2>Common errors and fixes</h2>
 <ul>
+  <li><strong>The app refuses to boot: a required setting is missing.</strong> Required and secret keys must be set outside development. Set them in that environment's credentials.</li>
+  <li><strong>The app refuses to boot: the token secret is too short.</strong> Production mode, which includes staging, needs 32 characters or more. Run <code>openssl rand -hex 32</code>.</li>
+  <li><strong>The first deploy fails its health check.</strong> The web container cannot reach its database. Boot the accessory and create the databases before <code>kamal setup</code>. Also check <code>app_port</code> and <code>healthcheck.path</code> against your app.</li>
   <li><strong>The HTTPS certificate is never issued.</strong> A proxying CDN answers Let's Encrypt's check. Make the DNS records DNS-only for the first deploy.</li>
-  <li><strong>The first deploy fails its health check.</strong> The container is not answering the path Kamal asks. Check <code>app_port</code> and <code>healthcheck.path</code> against your app. If your app needs a database, check it can reach it: boot the accessory and create the databases before <code>kamal setup</code>.</li>
   <li><strong><code>psql</code> through <code>kamal accessory exec</code> finds no database.</strong> Without <code>--reuse</code>, Kamal starts a new, empty Postgres container. Add <code>--reuse</code>.</li>
-  <li><strong><code>kamal app exec</code> starts a web server, or says "command not found".</strong> With <code>--reuse</code> the command runs inside the running container, so write the full command, such as <code>kamal app exec --reuse "hello COMMAND"</code>. Without it, leave the program name off.</li>
+  <li><strong><code>kamal app exec "db seed"</code> starts a web server, or says "command not found".</strong> The entrypoint and <code>--reuse</code> disagree about who adds <code>myapi</code>. Use <code>--reuse -r web "myapi db seed"</code>.</li>
   <li><strong><code>kamal rollback</code> cannot find the version.</strong> It needs the full 40-character commit hash. Copy it from <code>kamal app containers</code>.</li>
+  <li><strong>A rollback starts, but the old code fails.</strong> A migration that already ran is not safe for the code before it. Write migrations the old code can live with, or undo one with <code>myapi migrate down --yes</code>.</li>
 </ul>
 
 <h2>Next steps</h2>
 <ul>
   <li>Add a database with <a href="/guides/go-rest-api-postgres.html">Build a REST API with Go and Postgres</a>.</li>
-  <li>Skip the setup by <a href="/docs/getting-started.html">getting started with Bogie</a>. <code>bogie new</code> generates the Dockerfile, the Kamal config for staging and production, encrypted credentials and a <code>/healthz</code> endpoint, so you fill in your server, domain and registry. The <a href="/docs/deploying.html">Deploying</a> doc covers each file.</li>
+  <li>Skip the setup by <a href="/docs/getting-started.html">getting started with Bogie</a>. <code>bogie new</code> generates all the files above, so you fill in your server, domain and registry. The <a href="/docs/deploying.html">Deploying</a> and <a href="/docs/own-postgres.html">Your own Postgres</a> docs cover each file.</li>
   <li>Running Bogie beside a Rails app? See <a href="/compare/rails-plus-go-service.html">Rails plus a Go service</a>.</li>
 </ul>
 
@@ -178,6 +297,10 @@ kamal deploy -d production</code></pre>
 <p>It depends on the provider, so this guide quotes no price. In the Bogie book, a rented server with 2 virtual CPUs and 4 GB of memory ran a whole shop, staging and production together.</p>
 <h3>Do I need Ruby to use Kamal?</h3>
 <p>Kamal is a Ruby program, and you install it with <code>gem install kamal</code>. If you do not have Ruby, Kamal's documentation shows how to run it from a Docker image instead.</p>
+<h3>Which port and health check path does the app need?</h3>
+<p>In this guide the app listens on port 8080 and answers <code>/healthz</code>, so <code>deploy.yml</code> sets <code>app_port: 8080</code> and <code>healthcheck.path: /healthz</code>. Kamal's own defaults are port 80 and the path <code>/up</code>.</p>
+<h3>What is the difference between staging and production?</h3>
+<p><code>config/deploy.yml</code> is staging, and a plain <code>kamal deploy</code> goes there. <code>config/deploy.production.yml</code> is a short overlay on it, reached only with <code>kamal deploy -d production</code>, and <code>.kamal/secrets.production</code> holds production's secrets.</p>
 <h3>Does a Kamal deploy cause downtime?</h3>
 <p>No. Kamal starts the new container beside the old one and switches traffic only after the new one passes its health check.</p>
 <h3>Can I roll back a bad deploy?</h3>
@@ -185,7 +308,7 @@ kamal deploy -d production</code></pre>
 
 <section class="sample-cta">
 <h2>What you built</h2>
-<p>A Go API running in Docker on your own server, over HTTPS, with a staging copy, secrets kept out of git, deploys that do not drop requests, and a way back when one goes wrong.</p>
+<p>A Go API running in Docker on your own server, over HTTPS, with a staging copy, secrets kept out of git and out of the image, deploys that do not drop requests, and a way back when one goes wrong.</p>
 <p>The full build, from zero to production, is in Chapter 16 of the <a href="/book.html">Bogie book</a>. For every command and flag, see <a href="/docs/getting-started.html">Getting started</a>.</p>
 <p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
 </section>
