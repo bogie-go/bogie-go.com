@@ -14,6 +14,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [Build a REST API with Go and Postgres](https://bogie-go.com/guides/go-rest-api-postgres.html): Go web development, step by step: create a JSON REST API on Postgres with full CRUD and tests. One command starts the app, and the plain Go code is yours.
 - [Automate file tasks with a small Go program](https://bogie-go.com/guides/automate-file-tasks-with-go.html): sort a folder by file type with standard-library Go, a dry run first, and a test.
 - [WebSocket in Go: build a small chat server](https://bogie-go.com/guides/websocket-in-go.html): a chat room in about 100 lines of Go with the coder/websocket library, a browser page, and a test.
+- [How to deploy a Go API to a VPS with Kamal](https://bogie-go.com/guides/deploy-go-app-vps-kamal.html): put a small Go API on a server you rent with Docker and Kamal: a Dockerfile, a Kamal config, secrets, staging, production, no-downtime deploys and fixes for common errors.
 
 ## Compare
 
