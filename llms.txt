@@ -76,6 +76,7 @@ Learn Go with AI: Coding with a Human Mind and AI Assistance, by Roonglit Chareo
 - [Free chapters](https://bogie-go.com/free-chapters.html): the Introduction and Chapters 1 and 2, the same sample Leanpub offers.
 - [Team](https://bogie-go.com/team.html): who builds and maintains Bogie
 - [Repository](https://github.com/bogie-go/bogie): the tool, MIT
+- [Sponsor](https://github.com/sponsors/bogie-go): Bogie is free and open source. Sponsor its development on GitHub.
 - [DESIGN.md](https://github.com/bogie-go/bogie/blob/main/docs/DESIGN.md): every decision and its reasoning
 - [STATUS.md](https://github.com/bogie-go/bogie/blob/main/docs/STATUS.md): what works today and what is next
 
