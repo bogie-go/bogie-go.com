@@ -78,7 +78,7 @@ GUIDES = [
     ("go-rest-api-postgres", "Build a REST API with Go and Postgres"),
     ("automate-file-tasks-with-go", "Automate file tasks with a small Go program"),
     ("websocket-in-go", "WebSocket in Go: build a small chat server"),
-    ("deploy-go-app-vps-kamal", "How to deploy a Go API to a VPS with Kamal"),
+    ("deploy-go-app-vps-kamal", "Golang Docker deploy to a VPS with Kamal"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
