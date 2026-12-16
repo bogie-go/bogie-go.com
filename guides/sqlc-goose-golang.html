@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sqlc golang and goose migrations: a Postgres tutorial</title>
+<meta name="description" content="Use sqlc with Golang and Postgres: create goose migrations, write SQL queries with annotations, generate typed Go code, and call it from a small program.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/sqlc-goose-golang.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="sqlc golang and goose migrations: a Postgres tutorial">
+<meta property="og:description" content="Use sqlc with Golang and Postgres: create goose migrations, write SQL queries with annotations, generate typed Go code, and call it from a small program.">
+<meta property="og:url" content="https://bogie-go.com/guides/sqlc-goose-golang.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="sqlc golang and goose migrations: a Postgres tutorial">
+<meta name="twitter:description" content="Use sqlc with Golang and Postgres: create goose migrations, write SQL queries with annotations, generate typed Go code, and call it from a small program.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "sqlc with Golang and goose migrations: a small Postgres example", "name": "sqlc golang and goose migrations: a Postgres tutorial", "description": "Use sqlc with Golang and Postgres: create goose migrations, write SQL queries with annotations, generate typed Go code, and call it from a small program.", "url": "https://bogie-go.com/guides/sqlc-goose-golang.html", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "sqlc golang, goose migrations, golang migrations, sqlc tutorial", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/sqlc-goose-golang.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is sqlc an ORM?", "acceptedAnswer": {"@type": "Answer", "text": "No. With an ORM you describe your data in Go and the library writes the SQL. With sqlc you write the SQL yourself, and sqlc writes the Go that runs it and scans the results into structs. You keep full control of the query, and sqlc checks it against your schema."}}, {"@type": "Question", "name": "Does sqlc work with pgx?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Set sql_package: \"pgx/v5\" in sqlc.yaml, as this guide does. The generated db.go then imports pgx, and in this guide db.New takes the *pgx.Conn opened in main.go."}}, {"@type": "Question", "name": "How does goose track which migrations have run?", "acceptedAnswer": {"@type": "Answer", "text": "goose keeps a table of its own, goose_db_version by default, with a row for each migration it applies. Before it runs anything, it reads that table, so each migration runs once, in the order of the timestamps in the file names. goose status shows which are applied and which are pending."}}, {"@type": "Question", "name": "Can I use sqlc without goose?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. sqlc only needs SQL files that describe your schema, so a plain schema.sql works too. goose is the tool that applies and rolls back migrations; sqlc is the tool that turns queries into Go. They work well together, but neither needs the other."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "sqlc golang and goose migrations: a Postgres tutorial", "item": "https://bogie-go.com/guides/sqlc-goose-golang.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>sqlc with Golang and goose migrations: a small Postgres example</h1>
+
+<p>In this guide you use two standard Go tools with Postgres. <strong>goose</strong> runs your database migrations: the SQL files that create and change tables. <strong>sqlc</strong> reads those tables and your SQL queries, and writes a typed Go function for each query. The example is a small <code>notes</code> table, and every step is plain Go and plain SQL that you can use in any Go service.</p>
+<p>Every command and every output on this page comes from a real run with Go 1.27.3, sqlc v1.31.1, goose v3.30.2, pgx v5.13.0 and Postgres 18. Your migration timestamps and ids will differ. goose prints a date and time at the start of each line; those prefixes are left out below.</p>
+
+<h2>What you need</h2>
+<ul>
+  <li><strong>Go.</strong> Install Go from <a href="https://go.dev/dl/">go.dev/dl</a>, then check it with <code>go version</code>.</li>
+  <li><strong>Postgres.</strong> Any recent Postgres works. This run used the <code>postgres:18-alpine</code> Docker image, started with a database named <code>notes</code> and published on port 55432 so it does not clash with a Postgres already on 5432:
+<pre><code class="language-sh">docker run -d --name sqlc-goose-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=notes -p 127.0.0.1:55432:5432 postgres:18-alpine</code></pre></li>
+  <li><strong>sqlc and goose.</strong> Both install with <code>go install</code>:</li>
+</ul>
+<pre><code class="language-sh">go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+go install github.com/pressly/goose/v3/cmd/goose@latest
+sqlc version
+goose -version</code></pre>
+<pre><code>v1.31.1
+goose version: v3.30.2</code></pre>
+<p>If your shell says <strong>command not found</strong>, add Go's bin folder to your <code>PATH</code>: <code>export PATH="$PATH:$(go env GOPATH)/bin"</code>.</p>
+<p>Then create a module for the example:</p>
+<pre><code class="language-sh">mkdir notes &amp;&amp; cd notes
+go mod init notes</code></pre>
+
+<h2>Golang migrations with goose</h2>
+<p>A migration is one step in the history of your database's tables. Each goose migration file has an <code>Up</code> part, which takes the step, and a <code>Down</code> part, which undoes it. Create the first one in a <code>db/migrate</code> folder:</p>
+<pre><code class="language-sh">mkdir -p db/migrate
+goose -dir db/migrate create create_notes sql</code></pre>
+<pre><code>Created new file: db/migrate/20261216005652_create_notes.sql</code></pre>
+<p>The file name starts with the time goose created it, and goose runs migrations in that order. Open the file and replace its placeholder SQL with the table:</p>
+<pre><code class="language-sql">-- +goose Up
+CREATE TABLE notes (
+    id         bigserial   PRIMARY KEY,
+    title      varchar     NOT NULL DEFAULT '',
+    body       text        NOT NULL DEFAULT '',
+    tag        varchar     NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- +goose Down
+DROP TABLE notes;</code></pre>
+<p>Every column is <code>NOT NULL</code> with a default, so a Go string or number never has to stand for a missing value.</p>
+<p>To save typing the connection details each time, set them as environment variables. Use your own host, port, user and password:</p>
+<pre><code class="language-sh">export GOOSE_DRIVER=postgres
+export GOOSE_DBSTRING='postgres://postgres:postgres@localhost:55432/notes?sslmode=disable'
+export GOOSE_MIGRATION_DIR=db/migrate</code></pre>
+<p>Now check the status, apply the migration, and check again:</p>
+<pre><code class="language-sh">goose status
+goose up
+goose status</code></pre>
+<pre><code>    Applied At                  Migration
+    =======================================
+    Pending                  -- 20261216005652_create_notes.sql
+OK   20261216005652_create_notes.sql (7.46ms)
+goose: successfully migrated database to version: 20261216005652
+    Applied At                  Migration
+    =======================================
+    Wed Dec 16 00:57:00 2026 -- 20261216005652_create_notes.sql</code></pre>
+<p>goose keeps its own table, <code>goose_db_version</code>, with one row for each migration it has applied. Listing the tables shows it beside <code>notes</code>:</p>
+<pre><code>              List of relations
+ Schema |       Name       | Type  |  Owner
+--------+------------------+-------+----------
+ public | goose_db_version | table | postgres
+ public | notes            | table | postgres
+(2 rows)</code></pre>
+<p><code>goose down</code> runs the <code>Down</code> part of the latest migration, and <code>goose up</code> applies it again:</p>
+<pre><code class="language-sh">goose down
+goose status
+goose up</code></pre>
+<pre><code>OK   20261216005652_create_notes.sql (6.65ms)
+    Applied At                  Migration
+    =======================================
+    Pending                  -- 20261216005652_create_notes.sql
+OK   20261216005652_create_notes.sql (6.61ms)
+goose: successfully migrated database to version: 20261216005652</code></pre>
+<p><code>goose redo</code> rolls the latest migration back and applies it again, which is handy while you are still editing it. Run it while the migration is applied: right after a <code>down</code>, this run got <code>goose run: no current version found</code>.</p>
+
+<h2>Configure sqlc</h2>
+<p>sqlc reads one config file, <code>sqlc.yaml</code>, in the project root. It says which database engine you use, where the schema is, where the queries are, and what to generate:</p>
+<pre><code class="language-yaml">version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "db/migrate"
+    queries: "db/queries"
+    gen:
+      go:
+        package: "db"
+        out: "db"
+        sql_package: "pgx/v5"</code></pre>
+<p>Point <code>schema</code> at the migrations folder. sqlc reads the goose files, including their <code>Up</code> and <code>Down</code> comments, to learn your tables. <code>sql_package: "pgx/v5"</code> makes the generated code use pgx, the usual Postgres driver for Go.</p>
+
+<h2>Write SQL queries for sqlc</h2>
+<p>Create <code>db/queries/notes.sql</code>. Each query starts with a comment that names it and says what it returns. The name becomes the Go function's name:</p>
+<ul>
+  <li><code>:one</code> returns one row. If nothing matches, the call returns <code>pgx.ErrNoRows</code>.</li>
+  <li><code>:many</code> returns a slice, which is empty if nothing matches.</li>
+  <li><code>:exec</code> returns only an error. <code>:execrows</code> also returns how many rows changed.</li>
+</ul>
+<pre><code class="language-sql">-- name: CreateNote :one
+INSERT INTO notes (title, body, tag) VALUES ($1, $2, $3) RETURNING *;
+
+-- name: GetNote :one
+SELECT * FROM notes WHERE id = $1;
+
+-- name: ListNotes :many
+SELECT * FROM notes ORDER BY id LIMIT $1 OFFSET $2;
+
+-- name: ListNotesByTag :many
+SELECT * FROM notes WHERE tag = $1 ORDER BY id;
+
+-- name: DeleteNote :execrows
+DELETE FROM notes WHERE id = $1;</code></pre>
+<p><code>$1</code>, <code>$2</code> and so on are parameters. The driver sends their values separately from the SQL, so a note's title is never pasted into the query as text. <code>ListNotesByTag</code> is a filter with one parameter. <code>ListNotes</code> returns one page at a time: <code>LIMIT</code> is how many rows, and <code>OFFSET</code> is how many to skip.</p>
+
+<h2>Generate the Go code</h2>
+<pre><code class="language-sh">sqlc generate
+go mod tidy</code></pre>
+<p><code>sqlc generate</code> prints nothing when it succeeds. It writes three files into <code>db/</code>: <code>db.go</code>, <code>models.go</code> and <code>notes.sql.go</code>. <code>go mod tidy</code> adds pgx to <code>go.mod</code>. In <code>models.go</code>, sqlc wrote a struct that matches the table:</p>
+<pre><code class="language-go">type Note struct {
+	ID        int64
+	Title     string
+	Body      string
+	Tag       string
+	CreatedAt pgtype.Timestamptz
+}</code></pre>
+<p>And in <code>notes.sql.go</code>, one function per query. The paging query gets a params struct, because it has two parameters:</p>
+<pre><code class="language-go">type ListNotesParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, error) {</code></pre>
+<p>sqlc checks each query against the schema before any code runs. With a misspelled column added to the queries file, this run got:</p>
+<pre><code># package db
+db/queries/notes.sql:17:8: column "titel" does not exist</code></pre>
+<p>Never edit the generated files. Change the SQL, then run <code>sqlc generate</code> again.</p>
+
+<h2>Call the generated code from Go</h2>
+<p>Create <code>main.go</code> in the project root. It connects with pgx, wraps the connection with <code>db.New</code>, inserts three notes, then lists the first page and the notes tagged <code>home</code>:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/jackc/pgx/v5"
+
+	"notes/db"
+)
+
+func main() {
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, "postgres://postgres:postgres@localhost:55432/notes?sslmode=disable")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer conn.Close(ctx)
+
+	q := db.New(conn)
+
+	for _, n := range []db.CreateNoteParams{
+		{Title: "Buy milk", Body: "Two cartons", Tag: "home"},
+		{Title: "Read sqlc docs", Body: "Query annotations", Tag: "work"},
+		{Title: "Water plants", Body: "Balcony only", Tag: "home"},
+	} {
+		note, err := q.CreateNote(ctx, n)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("created %d: %s\n", note.ID, note.Title)
+	}
+
+	page, err := q.ListNotes(ctx, db.ListNotesParams{Limit: 2, Offset: 0})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("first page:")
+	for _, n := range page {
+		fmt.Printf("  %d %s [%s]\n", n.ID, n.Title, n.Tag)
+	}
+
+	home, err := q.ListNotesByTag(ctx, "home")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("tagged home:")
+	for _, n := range home {
+		fmt.Printf("  %d %s\n", n.ID, n.Title)
+	}
+}</code></pre>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>created 1: Buy milk
+created 2: Read sqlc docs
+created 3: Water plants
+first page:
+  1 Buy milk [home]
+  2 Read sqlc docs [work]
+tagged home:
+  1 Buy milk
+  3 Water plants</code></pre>
+<p><code>CreateNote</code> returns the saved row, so the new <code>ID</code> is there to print. Run the program on an empty table, or the ids will keep counting up: <code>TRUNCATE notes RESTART IDENTITY;</code> empties it.</p>
+
+<h2>Add a column with a new migration</h2>
+<p>Once a migration has run anywhere, do not edit it. Add a new one instead:</p>
+<pre><code class="language-sh">goose -dir db/migrate create add_pinned_to_notes sql</code></pre>
+<pre><code class="language-sql">-- +goose Up
+ALTER TABLE notes ADD COLUMN pinned boolean NOT NULL DEFAULT false;
+
+-- +goose Down
+ALTER TABLE notes DROP COLUMN pinned;</code></pre>
+<pre><code class="language-sh">goose status
+goose up
+goose status
+sqlc generate</code></pre>
+<pre><code>    Applied At                  Migration
+    =======================================
+    Wed Dec 16 00:57:06 2026 -- 20261216005652_create_notes.sql
+    Pending                  -- 20261216005728_add_pinned_to_notes.sql
+OK   20261216005728_add_pinned_to_notes.sql (2.8ms)
+goose: successfully migrated database to version: 20261216005728
+    Applied At                  Migration
+    =======================================
+    Wed Dec 16 00:57:06 2026 -- 20261216005652_create_notes.sql
+    Wed Dec 16 00:57:32 2026 -- 20261216005728_add_pinned_to_notes.sql</code></pre>
+<p>After <code>sqlc generate</code>, <code>models.go</code> has the new column, as <code>Pinned bool</code>. The queries that select <code>*</code> now return it too. Run <code>sqlc generate</code> after every migration that changes a table.</p>
+
+<h2>FAQ</h2>
+<h3>Is sqlc an ORM?</h3>
+<p>No. With an ORM you describe your data in Go and the library writes the SQL. With sqlc you write the SQL yourself, and sqlc writes the Go that runs it and scans the results into structs. You keep full control of the query, and sqlc checks it against your schema.</p>
+<h3>Does sqlc work with pgx?</h3>
+<p>Yes. Set <code>sql_package: "pgx/v5"</code> in <code>sqlc.yaml</code>, as this guide does. The generated <code>db.go</code> then imports pgx, and in this guide <code>db.New</code> takes the <code>*pgx.Conn</code> opened in <code>main.go</code>.</p>
+<h3>How does goose track which migrations have run?</h3>
+<p>goose keeps a table of its own, <code>goose_db_version</code> by default, with a row for each migration it applies. Before it runs anything, it reads that table, so each migration runs once, in the order of the timestamps in the file names. <code>goose status</code> shows which are applied and which are pending.</p>
+<h3>Can I use sqlc without goose?</h3>
+<p>Yes. sqlc only needs SQL files that describe your schema, so a plain <code>schema.sql</code> works too. goose is the tool that applies and rolls back migrations; sqlc is the tool that turns queries into Go. They work well together, but neither needs the other.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A <code>notes</code> table created and changed by goose migrations, SQL queries turned into typed Go functions by sqlc, and a small Go program that inserts, pages and filters notes through pgx. Put this behind HTTP routes and you have the data layer of an API; the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds one, and <a href="/guides/">all the articles</a> are listed together.</p>
+<p>The same two tools, used in a real shop backend, are in Chapter 3 and Appendix A of the <a href="/book.html">Bogie book</a>.</p>
+<p>Want a shortcut? Bogie is a command-line tool with Rails-style generators for Go APIs. <code>bogie g model note title body:text tag</code> writes the goose migration and the sqlc queries for a <code>notes</code> table, and the app it generates never imports Bogie. See <a href="/docs/getting-started.html">Getting started</a> and the <a href="/docs/">docs</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
