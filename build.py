@@ -79,6 +79,7 @@ GUIDES = [
     ("automate-file-tasks-with-go", "Automate file tasks with a small Go program"),
     ("websocket-in-go", "WebSocket in Go: build a small chat server"),
     ("deploy-go-app-vps-kamal", "Golang Docker deploy to a VPS with Kamal"),
+    ("sqlc-goose-golang", "sqlc golang and goose migrations: a Postgres tutorial"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
