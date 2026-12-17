@@ -41,6 +41,7 @@
 
 <p>A model here is a few files, each with one job: the type and its rules, the SQL, and the store that joins them, plus the migration, two specs and a factory. One command writes all seven:</p>
 <pre><code>bogie g model post title body:text</code></pre>
+<p>New to the two tools underneath? <a href="/guides/sqlc-goose-golang.html">sqlc golang and goose migrations: a Postgres tutorial</a> covers them on their own, outside Bogie.</p>
 <p>A field with no <code>:type</code> is a <code>string</code>, so <code>title</code> is <code>title:string</code>.</p>
 <pre><code>      create  db/migrate/20261028094447_create_posts.sql
       create  db/queries/posts.sql
