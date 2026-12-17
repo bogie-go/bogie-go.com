@@ -11,6 +11,7 @@
   <url><loc>https://bogie-go.com/guides/websocket-in-go.html</loc><lastmod>2026-12-02</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/guides/deploy-go-app-vps-kamal.html</loc><lastmod>2026-12-15</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/guides/sqlc-goose-golang.html</loc><lastmod>2026-12-16</lastmod><priority>0.8</priority></url>
+  <url><loc>https://bogie-go.com/guides/golang-http-test.html</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/compare/</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/compare/bogie-vs-gin.html</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
   <url><loc>https://bogie-go.com/compare/go-vs-rails-for-apis.html</loc><lastmod>2026-11-29</lastmod><priority>0.8</priority></url>
