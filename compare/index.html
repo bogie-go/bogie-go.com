@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gin vs Ruby on Rails for APIs: Go or Ruby?</title>
-<meta name="description" content="Gin (Go) vs Ruby on Rails, side by side: how each builds an API, when each fits, and when a small Go service beside your Rails app makes sense.">
+<title>Gin vs Ruby: Go or Rails for an API? | Bogie</title>
+<meta name="description" content="Gin vs Ruby on Rails, side by side: how each builds a JSON API, where each fits, and when to add a small Go service beside your Rails app.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <link rel="canonical" href="https://bogie-go.com/compare/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bogie">
-<meta property="og:title" content="Gin vs Ruby on Rails for APIs: Go or Ruby?">
-<meta property="og:description" content="Gin (Go) vs Ruby on Rails, side by side: how each builds an API, when each fits, and when a small Go service beside your Rails app makes sense.">
+<meta property="og:title" content="Gin vs Ruby: Go or Rails for an API? | Bogie">
+<meta property="og:description" content="Gin vs Ruby on Rails, side by side: how each builds a JSON API, where each fits, and when to add a small Go service beside your Rails app.">
 <meta property="og:url" content="https://bogie-go.com/compare/">
 <meta property="og:image" content="https://bogie-go.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Gin vs Ruby on Rails for APIs: Go or Ruby?">
-<meta name="twitter:description" content="Gin (Go) vs Ruby on Rails, side by side: how each builds an API, when each fits, and when a small Go service beside your Rails app makes sense.">
+<meta name="twitter:title" content="Gin vs Ruby: Go or Rails for an API? | Bogie">
+<meta name="twitter:description" content="Gin vs Ruby on Rails, side by side: how each builds a JSON API, where each fits, and when to add a small Go service beside your Rails app.">
 <meta name="twitter:image" content="https://bogie-go.com/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "name": "Gin vs Ruby on Rails for APIs: Go or Ruby?", "description": "Gin (Go) vs Ruby on Rails, side by side: how each builds an API, when each fits, and when a small Go service beside your Rails app makes sense.", "url": "https://bogie-go.com/compare/", "inLanguage": "en", "datePublished": "2026-11-29", "dateModified": "2026-11-29", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie vs plain Gin", "url": "https://bogie-go.com/compare/bogie-vs-gin.html"}, {"@type": "ListItem", "position": 2, "name": "Go vs Rails for APIs", "url": "https://bogie-go.com/compare/go-vs-rails-for-apis.html"}, {"@type": "ListItem", "position": 3, "name": "Rails plus a Go service", "url": "https://bogie-go.com/compare/rails-plus-go-service.html"}]}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Compare", "item": "https://bogie-go.com/compare/"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "name": "Gin vs Ruby: Go or Rails for an API? | Bogie", "description": "Gin vs Ruby on Rails, side by side: how each builds a JSON API, where each fits, and when to add a small Go service beside your Rails app.", "url": "https://bogie-go.com/compare/", "inLanguage": "en", "datePublished": "2026-11-29", "dateModified": "2026-12-17", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie vs plain Gin", "url": "https://bogie-go.com/compare/bogie-vs-gin.html"}, {"@type": "ListItem", "position": 2, "name": "Go vs Rails for APIs", "url": "https://bogie-go.com/compare/go-vs-rails-for-apis.html"}, {"@type": "ListItem", "position": 3, "name": "Rails plus a Go service", "url": "https://bogie-go.com/compare/rails-plus-go-service.html"}]}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Compare", "item": "https://bogie-go.com/compare/"}]}]}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
 <script>
@@ -37,7 +37,7 @@
 <!-- @guide-start -->
 <article>
 <p class="guide-eyebrow">Compare</p>
-<h1>Gin vs Ruby on Rails</h1>
+<h1>Gin vs Ruby on Rails for APIs</h1>
 <p>Gin is a widely used HTTP framework for Go, and Ruby on Rails is the full-stack framework many teams already build APIs with. The short, fair comparisons below look at <a href="/compare/go-vs-rails-for-apis.html">Go vs Rails for APIs</a>: when to keep an API in Rails and when a Go service on Gin fits. They also show what <a href="/compare/bogie-vs-gin.html">Bogie adds on top of plain Gin</a>, and how to <a href="/compare/rails-plus-go-service.html">run a Go service beside an existing Rails app</a>.</p>
 
 <ul class="guide-list">
