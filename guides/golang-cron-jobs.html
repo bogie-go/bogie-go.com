@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang cron jobs: schedule tasks with cron and River</title>
+<meta name="description" content="Run golang cron jobs three ways: a time.Ticker loop, robfig/cron with a 5-field schedule, and River periodic jobs on Postgres, run once across instances.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/golang-cron-jobs.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Golang cron jobs: schedule tasks with cron and River">
+<meta property="og:description" content="Run golang cron jobs three ways: a time.Ticker loop, robfig/cron with a 5-field schedule, and River periodic jobs on Postgres, run once across instances.">
+<meta property="og:url" content="https://bogie-go.com/guides/golang-cron-jobs.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golang cron jobs: schedule tasks with cron and River">
+<meta name="twitter:description" content="Run golang cron jobs three ways: a time.Ticker loop, robfig/cron with a 5-field schedule, and River periodic jobs on Postgres, run once across instances.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Golang cron jobs: schedule tasks in Go, from a ticker to River", "name": "Golang cron jobs: schedule tasks with cron and River", "description": "Run golang cron jobs three ways: a time.Ticker loop, robfig/cron with a 5-field schedule, and River periodic jobs on Postgres, run once across instances.", "url": "https://bogie-go.com/guides/golang-cron-jobs.html", "datePublished": "2026-12-17", "dateModified": "2026-12-17", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang cron, go cron job, golang cron job, robfig cron, golang ticker, river periodic jobs", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/golang-cron-jobs.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does Go have built-in cron jobs?", "acceptedAnswer": {"@type": "Answer", "text": "No. The standard library has timers and time.Ticker, which repeat at a fixed interval, but nothing that reads cron expressions. For clock-based schedules, use a library such as robfig/cron, or run the system's own cron to start a Go program."}}, {"@type": "Question", "name": "How do I stop a cron job from running in every instance?", "acceptedAnswer": {"@type": "Answer", "text": "An in-process scheduler runs wherever the process runs, so three instances run the job three times. River periodic jobs avoid that: River elects one leader, and only the leader inserts the scheduled jobs."}}, {"@type": "Question", "name": "What does 0 3 * * * mean?", "acceptedAnswer": {"@type": "Answer", "text": "It means 03:00 every day. The five fields are minute, hour, day of month, month and day of week, so the minute is 0, the hour is 3, and the other three are *, which means every value."}}, {"@type": "Question", "name": "What happens to a scheduled job if the worker is down?", "acceptedAnswer": {"@type": "Answer", "text": "With River periodic jobs, a run that was due while the worker was restarting can be skipped, because the leader keeps its schedule in memory and starts again from the current time. Write scheduled jobs so that missing one run is harmless, or so that the next run catches up."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Golang cron jobs: schedule tasks with cron and River", "item": "https://bogie-go.com/guides/golang-cron-jobs.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Golang cron jobs: schedule tasks in Go, from a ticker to River</h1>
+
+<p>A cron job is work that runs on a schedule: clean up expired sessions every night, send a daily report at 3 a.m., refresh a cache every 15 minutes. Go has no cron built in, but it gives you a timer, and a few well-known libraries do the rest. This guide builds one small Go cron job, <code>clean_expired_sessions</code>, three ways: with the standard library's <code>time.Ticker</code>, with the <code>robfig/cron</code> library, and with River periodic jobs stored in Postgres. At the end, Bogie shows the shortcut.</p>
+<p>Every command and every output on this page comes from a real run with Go 1.27.3, robfig/cron v3.0.1, River v0.48.0, pgx v5.13.0, Postgres 18 and Bogie v1.2.1. A nightly job would take a day to show anything, so the demos use short schedules: every 2 seconds for the ticker, and every minute (<code>* * * * *</code>) for the cron and River examples. Log lines show the date and time of the run.</p>
+
+<h2>Cron syntax: five fields</h2>
+<p>A standard cron schedule has five fields, separated by spaces:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Minute</th><th>Hour</th><th>Day of month</th><th>Month</th><th>Day of week</th></tr></thead>
+<tbody>
+<tr><td>Allowed values</td><td>0–59</td><td>0–23</td><td>1–31</td><td>1–12</td><td>0–6 (Sunday is 0)</td></tr>
+<tr><td><code>0 3 * * *</code></td><td>0</td><td>3</td><td>every day</td><td>every month</td><td>any day</td></tr>
+<tr><td><code>*/15 * * * *</code></td><td>every 15</td><td>every hour</td><td>every day</td><td>every month</td><td>any day</td></tr>
+<tr><td><code>30 8 * * 1</code></td><td>30</td><td>8</td><td>every day</td><td>every month</td><td>Monday</td></tr>
+</tbody>
+</table></div>
+<p>So <code>0 3 * * *</code> means 03:00 every day, <code>*/15 * * * *</code> means every 15 minutes, and <code>30 8 * * 1</code> means 08:30 every Monday. <code>*</code> means "every". Names such as <code>@daily</code> and <code>@hourly</code> are shortcuts for common schedules.</p>
+
+<h2>The plain Go option: a time.Ticker loop</h2>
+<p>The simplest Go scheduler is a loop that waits on a <code>time.Ticker</code> and stops when the program is asked to shut down. Create a module and write <code>main.go</code>:</p>
+<pre><code class="language-sh">mkdir ticker &amp;&amp; cd ticker
+go mod init ticker</code></pre>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"log"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func cleanExpiredSessions() {
+	log.Println("clean_expired_sessions: removed expired sessions")
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case &lt;-ticker.C:
+			cleanExpiredSessions()
+		case &lt;-ctx.Done():
+			log.Println("scheduler stopped")
+			return
+		}
+	}
+}</code></pre>
+<p>Run it, and stop it with Ctrl+C after a few seconds:</p>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>2026/12/17 18:11:02 clean_expired_sessions: removed expired sessions
+2026/12/17 18:11:04 clean_expired_sessions: removed expired sessions
+2026/12/17 18:11:06 clean_expired_sessions: removed expired sessions
+2026/12/17 18:11:07 scheduler stopped</code></pre>
+<p>This is fine for a single process that does not care about the clock. It has three limits:</p>
+<ul>
+  <li><strong>It counts intervals, not clock times.</strong> A ticker fires every N seconds from when it started, not "at 03:00".</li>
+  <li><strong>It runs in every instance.</strong> If you run three copies of the service, the job runs three times.</li>
+  <li><strong>It remembers nothing.</strong> When the process restarts, the loop starts over, and there is no record of what ran.</li>
+</ul>
+
+<h2>A cron library: robfig/cron</h2>
+<p><a href="https://github.com/robfig/cron">robfig/cron</a> reads real cron expressions and runs your function at the matching clock times. It also handles shutdown: <code>Stop</code> waits for a job that is still running.</p>
+<pre><code class="language-sh">mkdir cronlib &amp;&amp; cd cronlib
+go mod init cronlib
+go get github.com/robfig/cron/v3@latest</code></pre>
+<pre><code class="language-go">package main
+
+import (
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/robfig/cron/v3"
+)
+
+func main() {
+	c := cron.New()
+	_, err := c.AddFunc("* * * * *", func() {
+		log.Println("clean_expired_sessions: removed expired sessions")
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	c.Start()
+	log.Println("cron started")
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	&lt;-quit
+	&lt;-c.Stop().Done()
+	log.Println("cron stopped")
+}</code></pre>
+<p>The schedule <code>* * * * *</code> means every minute, so the job runs at the start of each minute:</p>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>2026/12/17 18:11:11 cron started
+2026/12/17 18:12:00 clean_expired_sessions: removed expired sessions
+2026/12/17 18:13:00 clean_expired_sessions: removed expired sessions
+2026/12/17 18:13:16 cron stopped</code></pre>
+<p>For a nightly cleanup you would write <code>0 3 * * *</code> instead. robfig/cron fixes the clock-time problem, but the schedule still lives in the process: every instance runs its own copy, and nothing is stored.</p>
+
+<h2>Persistent scheduling with River periodic jobs</h2>
+<p><a href="https://riverqueue.com/">River</a> is a job queue that lives in Postgres, the same database a Go API often already uses. Besides jobs you enqueue yourself, it has <em>periodic jobs</em>: River inserts a job on a schedule, and a worker runs it like any other job. River elects one leader among the running clients, and only the leader inserts periodic jobs, so running several instances does not run the job several times. Each run is a row in the <code>river_job</code> table.</p>
+<p>River does not ship a cron parser. <code>river.PeriodicInterval</code> covers fixed intervals such as every 15 minutes, and for cron expressions you pass a schedule from a cron library. A robfig/cron schedule has the <code>Next(time.Time) time.Time</code> method that River's <code>PeriodicSchedule</code> interface asks for, so it plugs straight in.</p>
+<p>Create a database, install River's command-line tool and apply River's tables:</p>
+<pre><code class="language-sh">mkdir river-periodic &amp;&amp; cd river-periodic
+go mod init riverdemo
+go get github.com/riverqueue/river@v0.48.0 github.com/jackc/pgx/v5 github.com/robfig/cron/v3@v3.0.1
+go install github.com/riverqueue/river/cmd/river@v0.48.0
+export DATABASE_URL='postgres://postgres:postgres@127.0.0.1:55432/river_cron?sslmode=disable'
+river migrate-up --database-url "$DATABASE_URL"</code></pre>
+<pre><code>applied migration 001 [up] create river migration                           [6.27ms]
+applied migration 002 [up] initial schema                                   [42.69ms]
+applied migration 003 [up] river job tags non null                          [3ms]
+applied migration 004 [up] pending and more                                 [6.42ms]
+applied migration 005 [up] migration unique client                          [14.3ms]
+applied migration 006 [up] bulk unique                                      [2.86ms]
+applied migration 007 [up] notification outbox sqlite jsonb and sql cleanup [12.37ms]
+applied migration 008 [up] job id autoincrement                             [519.11µs]</code></pre>
+<p>Write the job and the worker. The worker logs the job id, so you can match each run to its row:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/robfig/cron/v3"
+)
+
+type CleanExpiredSessionsArgs struct{}
+
+func (CleanExpiredSessionsArgs) Kind() string { return "clean_expired_sessions" }
+
+type CleanExpiredSessionsWorker struct {
+	river.WorkerDefaults[CleanExpiredSessionsArgs]
+}
+
+func (w *CleanExpiredSessionsWorker) Work(ctx context.Context, job *river.Job[CleanExpiredSessionsArgs]) error {
+	log.Printf("clean_expired_sessions: job %d ran", job.ID)
+	return nil
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+
+	workers := river.NewWorkers()
+	river.AddWorker(workers, &amp;CleanExpiredSessionsWorker{})
+
+	schedule, err := cron.ParseStandard("* * * * *")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	client, err := river.NewClient(riverpgxv5.New(pool), &amp;river.Config{
+		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}},
+		Workers: workers,
+		PeriodicJobs: []*river.PeriodicJob{
+			river.NewPeriodicJob(
+				schedule,
+				func() (river.JobArgs, *river.InsertOpts) {
+					return CleanExpiredSessionsArgs{}, nil
+				},
+				&amp;river.PeriodicJobOpts{ID: "clean_expired_sessions"},
+			),
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := client.Start(ctx); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("worker started")
+
+	&lt;-ctx.Done()
+	if err := client.Stop(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("worker stopped")
+}</code></pre>
+<pre><code class="language-sh">go build -o riverdemo .
+./riverdemo</code></pre>
+<pre><code>2026/12/17 18:15:53 worker started
+2026/12/17 18:16:00 clean_expired_sessions: job 1 ran
+2026/12/17 18:17:00 clean_expired_sessions: job 2 ran
+2026/12/17 18:18:00 clean_expired_sessions: job 3 ran
+2026/12/17 18:18:03 worker stopped</code></pre>
+<p>The rows are in Postgres:</p>
+<pre><code class="language-sh">psql "$DATABASE_URL" -c "select id, kind, state from river_job order by id"</code></pre>
+<pre><code> id |          kind          |   state
+----+------------------------+-----------
+  1 | clean_expired_sessions | completed
+  2 | clean_expired_sessions | completed
+  3 | clean_expired_sessions | completed
+(3 rows)</code></pre>
+<p>The worker usually runs as its own process, next to the web server. The <a href="/guides/deploy-go-app-vps-kamal.html">Golang Docker deploy with Kamal guide</a> shows how to run that worker role on a server.</p>
+
+<h3>A run due while the worker restarts can be skipped</h3>
+<p>River's own documentation says its periodic job scheduler is approximate: the leader keeps the schedule in memory, so when a process quits or a new leader is elected, scheduling starts again from the current time. A run that was due while the worker was restarting, during a deploy for example, can be skipped rather than run late. So write scheduled jobs to be safe to miss once, or to catch up on their next run, and safe to run twice: make the work <em>idempotent</em>. Deleting sessions that have already expired is idempotent, because running it again finds nothing new to delete.</p>
+
+<h2>The shortcut: Bogie's recurring jobs</h2>
+<p>Bogie is a command-line tool with Rails-style generators for Go APIs. An app it generates uses River for background jobs, and <code>bogie g job</code> with <code>--every</code> writes a job and its schedule in one step. The generated app never imports Bogie.</p>
+<pre><code class="language-sh">go install github.com/bogie-go/bogie@v1.2.1
+bogie new scheduler --jobs
+cd scheduler
+bogie g job clean_expired_sessions --every "* * * * *"</code></pre>
+<pre><code>      create  app/jobs/clean_expired_sessions.go
+      create  app/jobs/clean_expired_sessions_test.go
+      insert  app/jobs/jobs.go: registered += add(workers, &amp;CleanExpiredSessionsWorker{Log: log})
+      insert  config/recurring.yml: production.clean_expired_sessions</code></pre>
+<p>The schedule goes into <code>config/recurring.yml</code>, under <code>production:</code>. The commented lines are the examples Bogie writes:</p>
+<pre><code class="language-yaml">production:
+  # daily_digest:
+  #   cron: "0 9 * * *"
+  # cleanup_sessions:
+  #   interval: 15m
+  # us_daily_digest:
+  #   job: daily_digest
+  #   cron: "CRON_TZ=America/New_York 0 9 * * *"
+  #   run_on_start: true
+  clean_expired_sessions:
+    cron: "* * * * *"</code></pre>
+<p>And the generated job, <code>app/jobs/clean_expired_sessions.go</code>, is a plain River worker with a placeholder where your cleanup goes:</p>
+<pre><code class="language-go">func (w *CleanExpiredSessionsWorker) Work(ctx context.Context, job *river.Job[CleanExpiredSessionsArgs]) error {
+	w.Log.InfoContext(ctx, "clean_expired_sessions: not implemented yet", "job", job.ID)
+	return nil
+}</code></pre>
+<p>Only the running environment's section is scheduled, so a <code>production:</code> entry never fires on a laptop. In this run, the worker ran in development from 18:18:16 to 18:19:26 with only the generated entry, past the 18:19 minute, and no job ran. To try it locally, copy the entry under <code>development:</code>:</p>
+<pre><code class="language-yaml">development:
+  clean_expired_sessions:
+    cron: "* * * * *"</code></pre>
+<p><code>bogie new</code> sets the app up for a Postgres on port 5440, started with <code>make up</code>. This run used the Postgres 18 already on port 55432 instead, with <code>DATABASE_URL</code> pointing at a <code>scheduler_development</code> database there. Then prepare the database and start the worker:</p>
+<pre><code class="language-sh">bogie db:prepare
+go build -o bin/scheduler .
+./bin/scheduler worker</code></pre>
+<pre><code>time=2026-12-17T18:19:32.439+07:00 level=INFO msg="worker started" service=scheduler env=development
+time=2026-12-17T18:20:00.061+07:00 level=INFO msg="clean_expired_sessions: not implemented yet" service=scheduler job=1
+time=2026-12-17T18:21:00.003+07:00 level=INFO msg="clean_expired_sessions: not implemented yet" service=scheduler job=2
+time=2026-12-17T18:21:42.401+07:00 level=INFO msg="worker draining" service=scheduler grace=10s</code></pre>
+<p>The generated job ran at the start of each minute. Under the file, Bogie builds the same River periodic jobs you wrote by hand above: <code>app/jobs/recurring.go</code> parses each <code>cron</code> with robfig/cron's <code>ParseStandard</code>. For a real nightly cleanup, generate it with <code>--every "0 3 * * *"</code>. See the <a href="/docs/jobs.html">jobs docs</a> for every field of <code>config/recurring.yml</code>.</p>
+
+<h2>FAQ</h2>
+<h3>Does Go have built-in cron jobs?</h3>
+<p>No. The standard library has timers and <code>time.Ticker</code>, which repeat at a fixed interval, but nothing that reads cron expressions. For clock-based schedules, use a library such as robfig/cron, or run the system's own cron to start a Go program.</p>
+<h3>How do I stop a cron job from running in every instance?</h3>
+<p>An in-process scheduler runs wherever the process runs, so three instances run the job three times. River periodic jobs avoid that: River elects one leader, and only the leader inserts the scheduled jobs.</p>
+<h3>What does <code>0 3 * * *</code> mean?</h3>
+<p>It means 03:00 every day. The five fields are minute, hour, day of month, month and day of week, so the minute is 0, the hour is 3, and the other three are <code>*</code>, which means every value.</p>
+<h3>What happens to a scheduled job if the worker is down?</h3>
+<p>With River periodic jobs, a run that was due while the worker was restarting can be skipped, because the leader keeps its schedule in memory and starts again from the current time. Write scheduled jobs so that missing one run is harmless, or so that the next run catches up.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>One scheduled job, <code>clean_expired_sessions</code>, run three ways: a <code>time.Ticker</code> loop, a robfig/cron schedule, and a River periodic job whose runs are rows in Postgres. If your service does not have its data layer yet, the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds one, and the <a href="/guides/sqlc-goose-golang.html">sqlc and goose guide</a> covers its queries and migrations. <a href="/guides/">All the articles</a> are listed together.</p>
+<p>Background jobs in a real shop backend, including retries and what happens when a job runs twice, are in Chapter 14 of the <a href="/book.html">Bogie book</a>.</p>
+<p>Want a shortcut? <code>bogie g job clean_expired_sessions --every "0 3 * * *"</code> writes the River job and adds its schedule to <code>config/recurring.yml</code>, and the app it generates never imports Bogie. See <a href="/docs/">the docs</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>

@@ -81,6 +81,7 @@ GUIDES = [
     ("deploy-go-app-vps-kamal", "Golang Docker deploy to a VPS with Kamal"),
     ("sqlc-goose-golang", "sqlc golang and goose migrations: a Postgres tutorial"),
     ("golang-http-test", "Golang HTTP test: testing a REST API with httptest"),
+    ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
