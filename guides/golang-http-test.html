@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang HTTP test: testing a REST API with httptest</title>
+<meta name="description" content="Test a Golang REST API with httptest: handler unit tests, table-driven cases, and a Golang integration test against a real Postgres database.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/golang-http-test.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Golang HTTP test: testing a REST API with httptest">
+<meta property="og:description" content="Test a Golang REST API with httptest: handler unit tests, table-driven cases, and a Golang integration test against a real Postgres database.">
+<meta property="og:url" content="https://bogie-go.com/guides/golang-http-test.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golang HTTP test: testing a REST API with httptest">
+<meta name="twitter:description" content="Test a Golang REST API with httptest: handler unit tests, table-driven cases, and a Golang integration test against a real Postgres database.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Golang HTTP test: unit tests and end-to-end tests for a REST API", "name": "Golang HTTP test: testing a REST API with httptest", "description": "Test a Golang REST API with httptest: handler unit tests, table-driven cases, and a Golang integration test against a real Postgres database.", "url": "https://bogie-go.com/guides/golang-http-test.html", "datePublished": "2026-12-17", "dateModified": "2026-12-17", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang http test, httptest golang, golang testing, golang table driven tests, golang integration test", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/golang-http-test.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do I need a testing framework to test a Go API?", "acceptedAnswer": {"@type": "Answer", "text": "No. The standard testing package and net/http/httptest are enough for the tests in this guide. You write the checks yourself with if and t.Errorf, and t.Run gives you subtests for table-driven cases."}}, {"@type": "Question", "name": "What is the difference between a handler unit test and an end-to-end test?", "acceptedAnswer": {"@type": "Answer", "text": "A handler unit test gives the router a fake store, so it checks status codes, validation and JSON without a database. An end-to-end test sends the request through the real router to a real Postgres database, so it also checks the SQL and what is actually saved."}}, {"@type": "Question", "name": "How do I keep database tests from affecting each other?", "acceptedAnswer": {"@type": "Answer", "text": "Start each test from a known state. This guide runs TRUNCATE notes RESTART IDENTITY before each database test, so no test sees rows another test left behind. Use a separate test database, never your development one."}}, {"@type": "Question", "name": "How do I run only one test?", "acceptedAnswer": {"@type": "Answer", "text": "Use -run with the test name, for example go test -run TestCreateNote -v. To run one row of a table, add the subtest name: go test -run 'TestCreateNote/blank_title' -v."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Golang HTTP test: testing a REST API with httptest", "item": "https://bogie-go.com/guides/golang-http-test.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Golang HTTP test: unit tests and end-to-end tests for a REST API</h1>
+
+<p>In this guide you test a small Go REST API at two levels. First, <strong>handler unit tests</strong> send requests straight to the router with Go's <code>net/http/httptest</code> package and a stand-in store, so they never touch a database. Then an <strong>end-to-end test</strong>, a kind of <a href="#an-end-to-end-test-against-a-real-postgres">Golang integration test</a>, sends requests through the same router to a real Postgres database. The example is a tiny Gin <code>notes</code> API with three routes, and every step uses plain Go and its standard <code>testing</code> package.</p>
+<p>Every command and every output on this page comes from a real run with Go 1.27.3, Gin v1.12.0, pgx v5.13.0 and Postgres 18. <code>go test</code> prints how long each test took; those times are left out below.</p>
+
+<h2>The API under test</h2>
+<p>The API stores notes in Postgres and answers with JSON:</p>
+<ul>
+  <li><code>GET /notes</code> lists every note, or <code>{"notes":[]}</code> when there are none.</li>
+  <li><code>GET /notes/:id</code> shows one note, or answers 404 if it does not exist.</li>
+  <li><code>POST /notes</code> creates a note. A body that is not JSON gets 400, and a missing or blank title gets 422.</li>
+</ul>
+<p>The <code>notes</code> table has <code>id</code>, <code>title</code>, <code>tag</code> and <code>created_at</code>. If you want to build an API like this first, see the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> and the <a href="/guides/sqlc-goose-golang.html">sqlc and goose guide</a>.</p>
+<p>The handlers do not talk to pgx directly. They depend on a small interface, so a test can give them a fake:</p>
+<pre><code class="language-go">// Store is what the handlers need from the database.
+type Store interface {
+	ListNotes(ctx context.Context) ([]Note, error)
+	GetNote(ctx context.Context, id int64) (Note, error)
+	CreateNote(ctx context.Context, title, tag string) (Note, error)
+}</code></pre>
+<p><code>PGStore</code> implements it with real SQL, and <code>NewRouter(store Store)</code> builds the Gin router with the three routes. <code>main</code> passes a <code>PGStore</code>; the unit tests pass a fake.</p>
+
+<h2>A handler unit test with httptest</h2>
+<p><code>httptest</code> lets you test an HTTP handler without opening a port. <code>httptest.NewRequest</code> builds a request, <code>httptest.NewRecorder</code> catches the response, and <code>ServeHTTP</code> hands one to the other. Put the test in <code>handlers_test.go</code>, in the same package as the code:</p>
+<pre><code class="language-go">// fakeStore stands in for Postgres, so these tests never touch a database.
+type fakeStore struct {
+	notes []Note
+}
+
+func (f *fakeStore) ListNotes(ctx context.Context) ([]Note, error) {
+	return f.notes, nil
+}
+
+func (f *fakeStore) GetNote(ctx context.Context, id int64) (Note, error) {
+	for _, n := range f.notes {
+		if n.ID == id {
+			return n, nil
+		}
+	}
+	return Note{}, ErrNotFound
+}
+
+func (f *fakeStore) CreateNote(ctx context.Context, title, tag string) (Note, error) {
+	n := Note{ID: int64(len(f.notes) + 1), Title: title, Tag: tag}
+	f.notes = append(f.notes, n)
+	return n, nil
+}
+
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	m.Run()
+}
+
+func TestListNotesEmpty(t *testing.T) {
+	r := NewRouter(&amp;fakeStore{})
+
+	req := httptest.NewRequest(http.MethodGet, "/notes", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"notes":[]}` {
+		t.Errorf("body = %s, want %s", got, `{"notes":[]}`)
+	}
+}</code></pre>
+<p>A test function is named <code>Test</code> followed by a capital letter, and takes <code>t *testing.T</code>. There is no assertion library: you compare values yourself and call <code>t.Errorf</code> when they differ, which records the failure and lets the test carry on. <code>TestMain</code> runs once for the package and switches Gin to test mode.</p>
+<p>Notice that the test checks the raw body text, not a decoded struct. If the struct were decoded with the same JSON tags the handler encodes with, a renamed tag would change both sides and the test would still pass.</p>
+
+<h2>Table-driven tests in Golang</h2>
+<p>Creating a note has several cases: a valid body, a missing title, a blank title, broken JSON. Instead of four test functions, a table-driven test lists the cases as data and runs the same check for each one:</p>
+<pre><code class="language-go">func TestCreateNote(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+		wantBody   string
+	}{
+		{"valid", `{"title":"Buy milk","tag":"home"}`, http.StatusCreated, `"title":"Buy milk"`},
+		{"missing title", `{"tag":"home"}`, http.StatusUnprocessableEntity, `"title is required"`},
+		{"blank title", `{"title":"   "}`, http.StatusUnprocessableEntity, `"title is required"`},
+		{"malformed JSON", `{"title":`, http.StatusBadRequest, `"invalid JSON"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := NewRouter(&amp;fakeStore{})
+
+			req := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d; body = %s", rec.Code, tt.wantStatus, rec.Body.String())
+			}
+			if !strings.Contains(rec.Body.String(), tt.wantBody) {
+				t.Errorf("body = %s, want it to contain %s", rec.Body.String(), tt.wantBody)
+			}
+		})
+	}
+}</code></pre>
+<p><code>t.Run</code> makes each row its own subtest, named after the row, so a failure tells you which input broke. Adding a case is one more line in the table. Run just this test:</p>
+<pre><code class="language-sh">go test -run TestCreateNote -v</code></pre>
+<pre><code>=== RUN   TestCreateNote
+=== RUN   TestCreateNote/valid
+=== RUN   TestCreateNote/missing_title
+=== RUN   TestCreateNote/blank_title
+=== RUN   TestCreateNote/malformed_JSON
+--- PASS: TestCreateNote
+    --- PASS: TestCreateNote/valid
+    --- PASS: TestCreateNote/missing_title
+    --- PASS: TestCreateNote/blank_title
+    --- PASS: TestCreateNote/malformed_JSON
+PASS
+ok  	notesapi</code></pre>
+<p>Spaces in a subtest name become underscores, which is why the output says <code>missing_title</code>.</p>
+
+<h2>An end-to-end test against a real Postgres</h2>
+<p>The unit tests prove the handlers behave, but not that the SQL is right or that the JSON names survive a round trip through the database. For that, the end-to-end tests use the real store and a separate test database, <code>notes_test</code>, with the same <code>notes</code> table. Never point tests at your development database: they empty tables.</p>
+<p>Each test starts from an empty table. The helper connects, runs <code>TRUNCATE notes RESTART IDENTITY</code>, which deletes every row and restarts the ids at 1, and returns the real router. <code>t.Cleanup</code> closes the pool when the test ends:</p>
+<pre><code class="language-go">// newTestApp connects to the test database, empties the notes table, and
+// returns the real router wired to the real store.
+func newTestApp(t *testing.T) (*gin.Engine, *pgxpool.Pool) {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	pool, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	if _, err := pool.Exec(context.Background(), "TRUNCATE notes RESTART IDENTITY"); err != nil {
+		t.Fatal(err)
+	}
+	return NewRouter(&amp;PGStore{pool: pool}), pool
+}
+
+func do(r http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	return rec
+}</code></pre>
+<p><code>t.Helper()</code> marks the function as a helper, so when it fails, <code>go test</code> reports the line in the test that called it. <code>t.Skip</code> skips the database tests when no test database is configured, so <code>go test ./...</code> still passes on a machine without Postgres.</p>
+<p>Three tests cover the main path, the list, and a missing note:</p>
+<pre><code class="language-go">func TestCreateThenGetNote(t *testing.T) {
+	r, _ := newTestApp(t)
+
+	res := do(r, http.MethodPost, "/notes", `{"title":"Buy milk","tag":"home"}`)
+	if res.Code != http.StatusCreated {
+		t.Fatalf("POST /notes: status = %d, want %d; body = %s", res.Code, http.StatusCreated, res.Body.String())
+	}
+	var created Note
+	if err := json.Unmarshal(res.Body.Bytes(), &amp;created); err != nil {
+		t.Fatal(err)
+	}
+
+	res = do(r, http.MethodGet, "/notes/"+strconv.FormatInt(created.ID, 10), "")
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /notes/%d: status = %d, want %d", created.ID, res.Code, http.StatusOK)
+	}
+	if got := strings.TrimSpace(res.Body.String()); !strings.Contains(got, `"title":"Buy milk"`) {
+		t.Errorf("GET /notes/%d: body = %s, want it to contain %s", created.ID, got, `"title":"Buy milk"`)
+	}
+}
+
+func TestListNotesFromDatabase(t *testing.T) {
+	r, pool := newTestApp(t)
+
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO notes (title, tag) VALUES ('Read Go docs', 'work'), ('Water plants', 'home')")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := do(r, http.MethodGet, "/notes", "")
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
+	}
+	want := `{"notes":[{"id":1,"title":"Read Go docs","tag":"work"},{"id":2,"title":"Water plants","tag":"home"}]}`
+	if got := strings.TrimSpace(res.Body.String()); got != want {
+		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+func TestGetNoteNotFound(t *testing.T) {
+	r, _ := newTestApp(t)
+
+	res := do(r, http.MethodGet, "/notes/999999999", "")
+	if res.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d; body = %s", res.Code, http.StatusNotFound, res.Body.String())
+	}
+}</code></pre>
+<p><code>TestCreateThenGetNote</code> uses the id the API returned, not a hard-coded one. <code>t.Fatalf</code> stops the test, which is right when carrying on would only cause more failures. <code>TestListNotesFromDatabase</code> puts rows in with plain SQL and compares the whole body.</p>
+<p>Point the tests at the test database and run everything:</p>
+<pre><code class="language-sh">export TEST_DATABASE_URL='postgres://postgres:postgres@localhost:55432/notes_test?sslmode=disable'
+go test ./... -v</code></pre>
+<pre><code>=== RUN   TestCreateThenGetNote
+--- PASS: TestCreateThenGetNote
+=== RUN   TestListNotesFromDatabase
+--- PASS: TestListNotesFromDatabase
+=== RUN   TestGetNoteNotFound
+--- PASS: TestGetNoteNotFound
+=== RUN   TestListNotesEmpty
+--- PASS: TestListNotesEmpty
+=== RUN   TestCreateNote
+=== RUN   TestCreateNote/valid
+=== RUN   TestCreateNote/missing_title
+=== RUN   TestCreateNote/blank_title
+=== RUN   TestCreateNote/malformed_JSON
+--- PASS: TestCreateNote
+    --- PASS: TestCreateNote/valid
+    --- PASS: TestCreateNote/missing_title
+    --- PASS: TestCreateNote/blank_title
+    --- PASS: TestCreateNote/malformed_JSON
+PASS
+ok  	notesapi</code></pre>
+
+<h2>Break it on purpose and read the failure</h2>
+<p>A test is only worth having if it fails when the API breaks. Change the JSON tag on <code>Note.Title</code> in <code>main.go</code> from <code>json:"title"</code> to <code>json:"name"</code>, and run the tests again:</p>
+<pre><code>--- FAIL: TestCreateThenGetNote
+    e2e_test.go:62: GET /notes/1: body = {"id":1,"name":"Buy milk","tag":"home"}, want it to contain "title":"Buy milk"
+--- FAIL: TestListNotesFromDatabase
+    e2e_test.go:81: body = {"notes":[{"id":1,"name":"Read Go docs","tag":"work"},{"id":2,"name":"Water plants","tag":"home"}]}, want {"notes":[{"id":1,"title":"Read Go docs","tag":"work"},{"id":2,"title":"Water plants","tag":"home"}]}
+--- FAIL: TestCreateNote
+    --- FAIL: TestCreateNote/valid
+        handlers_test.go:83: body = {"id":1,"name":"Buy milk","tag":"home"}, want it to contain "title":"Buy milk"
+FAIL
+FAIL	notesapi
+FAIL</code></pre>
+<p>Each failure shows the file and line, the body the API sent, and what the test wanted. The body has <code>"name"</code> where a client expects <code>"title"</code>. Only the <code>valid</code> row of the table failed, and the output names it. Put the tag back to <code>json:"title"</code> and run <code>go test ./... -v</code> again: every test passes, as in the output above.</p>
+<p>To see how much of the code the tests run, add <code>-cover</code>:</p>
+<pre><code class="language-sh">go test ./... -cover</code></pre>
+<pre><code>ok  	notesapi	coverage: 71.4% of statements</code></pre>
+
+<h2>FAQ</h2>
+<h3>Do I need a testing framework to test a Go API?</h3>
+<p>No. The standard <code>testing</code> package and <code>net/http/httptest</code> are enough for the tests in this guide. You write the checks yourself with <code>if</code> and <code>t.Errorf</code>, and <code>t.Run</code> gives you subtests for table-driven cases.</p>
+<h3>What is the difference between a handler unit test and an end-to-end test?</h3>
+<p>A handler unit test gives the router a fake store, so it checks status codes, validation and JSON without a database. An end-to-end test sends the request through the real router to a real Postgres database, so it also checks the SQL and what is actually saved.</p>
+<h3>How do I keep database tests from affecting each other?</h3>
+<p>Start each test from a known state. This guide runs <code>TRUNCATE notes RESTART IDENTITY</code> before each database test, so no test sees rows another test left behind. Use a separate test database, never your development one.</p>
+<h3>How do I run only one test?</h3>
+<p>Use <code>-run</code> with the test name, for example <code>go test -run TestCreateNote -v</code>. To run one row of a table, add the subtest name: <code>go test -run 'TestCreateNote/blank_title' -v</code>.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>Handler unit tests with <code>httptest</code> and a fake store, a table-driven test for creating a note, and end-to-end tests that run the whole API against a real Postgres test database, each starting from an empty table. The <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds the API these tests fit, and <a href="/guides/">all the articles</a> are listed together.</p>
+<p>Testing a whole app this way, from the request down to the database, is the subject of Chapter 5 of the <a href="/book.html">Bogie book</a>.</p>
+<p>Want a shortcut? Bogie is a command-line tool with Rails-style generators for Go APIs, and the app it generates never imports Bogie. In a real run of Bogie v1.2.1, <code>bogie new</code> wrote test helpers in <code>test/testdb</code>, which opens the test database, migrates it and empties every table so each test starts from nothing, and in <code>test/testapp</code>. Then <code>bogie g scaffold note title body:text tag</code> wrote request tests in <code>app/controllers/notes_controller_test.go</code> for listing, showing, creating, updating and deleting notes, store tests in <code>db/adapter/notes_test.go</code>, including a table of not-found cases, model tests in <code>app/models/note_test.go</code>, and a factory in <code>test/factories/notes.go</code> that builds a valid note and saves it through the real store. Those tests use Ginkgo and Gomega on top of <code>go test</code>. See <a href="/docs/getting-started.html">Getting started</a> and the <a href="/docs/">docs</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
