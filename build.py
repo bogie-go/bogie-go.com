@@ -96,13 +96,20 @@ COMPARE = [
 
 # The one script on the site, inlined by the footer's <!-- @script --> marker.
 # Nothing is fetched. Home: the terminal's Copy button. Guides: a Copy button
-# on every code block.
+# on every code block. Plus lightweight GA4 event hooks when gtag is loaded.
 SCRIPT = r"""<script>
-// The one script on the site: Copy buttons. Nothing is fetched.
+// The one script on the site: Copy buttons + GA4 event hooks. Nothing is fetched.
+function track(name, params) {
+  if (typeof gtag === 'function') gtag('event', name, params);
+}
 function copyButton(b, text) {
   b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(text()); b.textContent = 'Copied'; }
+    const val = text() || '';
+    try { await navigator.clipboard.writeText(val); b.textContent = 'Copied'; }
     catch (e) { b.textContent = 'Select it'; }
+    if (/\b(go install|bogie new)\b/.test(val)) {
+      track('copy_install', { command: val.trim().slice(0, 100), page_path: location.pathname });
+    }
     setTimeout(() => { b.textContent = 'Copy'; }, 1600);
   });
 }
@@ -115,6 +122,25 @@ for (const pre of document.querySelectorAll('.doc-main pre, .book-sample pre')) 
   pre.replaceWith(wrap); wrap.append(pre, b);
   copyButton(b, () => pre.textContent.replace(/\n$/, ''));
 }
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (!a) return;
+  let u;
+  try { u = new URL(a.href, location.href); } catch (_) { return; }
+  const label = (a.textContent || '').trim().slice(0, 80);
+  const host = u.hostname.replace(/^www\./, '');
+  if (host === 'github.com' && u.pathname.startsWith('/bogie-go')) {
+    track('outbound_github', { link_url: u.href, link_text: label, page_path: location.pathname });
+  } else if (host === 'leanpub.com' || host === 'amazon.com') {
+    track('outbound_book', { store: host.split('.')[0], link_url: u.href, link_text: label, page_path: location.pathname });
+  } else if (u.origin === location.origin && (u.pathname === '/free-chapters.html' || u.pathname === '/go-with-ai/introduction/')) {
+    track('free_chapters_click', { target: u.pathname, link_text: label, page_path: location.pathname });
+  }
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('form.formkit-form');
+  if (f) track('newsletter_submit', { form_id: f.dataset.svForm || '', page_path: location.pathname });
+});
 </script>"""
 
 HEADING = re.compile(r'<h([23])((?: id="[^"]*")?)>(.*?)</h\1>', re.S)
