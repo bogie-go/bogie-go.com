@@ -112,7 +112,7 @@
 <tr><td><code>config/database.yml</code></td><td><code>DATABASE_URL</code> in credentials or the environment</td><td>One URL per environment; test never reads a credentials file.</td></tr>
 <tr><td><code>config/credentials.yml.enc</code>, <code>master.key</code></td><td>the same files</td><td>Same pattern, same names, same <code>-e production</code>.</td></tr>
 <tr><td><code>config/application.rb</code>, initializers</td><td><code>app/application.go</code></td><td>Where everything is constructed and wired, in order, with the markers.</td></tr>
-<tr><td><code>config/puma.rb</code></td><td>none</td><td><code>net/http</code> with timeouts set in <code>app/controllers/application.go</code>.</td></tr>
+<tr><td><code>config/puma.rb</code></td><td>none</td><td><code>net/http</code> with timeouts set in <code>app/controllers/server.go</code>.</td></tr>
 <tr><td><code>config/deploy.yml</code></td><td><code>config/deploy.yml</code></td><td>Kamal 2, unchanged.</td></tr>
 <tr><td><code>Gemfile</code>, <code>Gemfile.lock</code></td><td><code>go.mod</code>, <code>go.sum</code></td><td>Tools (sqlc, goose) are pinned there too, under <code>tool</code>.</td></tr>
 <tr><td><code>.rubocop.yml</code></td><td><code>.golangci.yml</code></td><td></td></tr>

@@ -80,7 +80,7 @@ cd blog &amp;&amp; make up &amp;&amp; bogie db:prepare &amp;&amp; bogie server">
       <span class="s">create</span>  <span class="c">app/views/products.go</span>
       <span class="s">create</span>  <span class="c">app/controllers/products_controller.go</span>
       <span class="s">create</span>  <span class="c">app/controllers/products_controller_test.go</span>
-      <span class="f">insert</span>  <span class="c">app/controllers/application.go: Products *ProductsController</span>
+      <span class="f">insert</span>  <span class="c">app/controllers/server.go: Products *ProductsController</span>
       <span class="f">insert</span>  <span class="c">app/application.go: server.Products = controllers.NewProductsController(store, log)</span>
       <span class="f">insert</span>  <span class="c">app/controllers/routes.go: s.Products.SetupRoutes(&amp;r.RouterGroup)</span>
          <span class="k">run</span>  <span class="c">sqlc generate</span>
