@@ -52,7 +52,7 @@
       create  app/views/posts.go
       create  app/controllers/posts_controller.go
       create  app/controllers/posts_controller_test.go
-      insert  app/controllers/application.go: Posts *PostsController
+      insert  app/controllers/server.go: Posts *PostsController
       insert  app/application.go: server.Posts = controllers.NewPostsController(store, log)
       insert  app/controllers/routes.go: s.Posts.SetupRoutes(&amp;r.RouterGroup)
          run  sqlc generate</code></pre>
@@ -147,7 +147,7 @@ Content-Type: text/html; charset=utf-8
       create  app/views/admin_categories.go
       create  app/controllers/admin_controllers/categories_controller.go
       create  app/controllers/admin_controllers/categories_controller_test.go
-      insert  app/controllers/application.go: Admin *admin_controllers.Server
+      insert  app/controllers/server.go: Admin *admin_controllers.Server
       insert  app/application.go: server.Admin = admin_controllers.NewServer(log)
       insert  app/controllers/routes.go: s.Admin.SetupRoutes(&amp;r.RouterGroup)
       insert  app/controllers/admin_controllers/server.go: Categories *CategoriesController
@@ -161,7 +161,7 @@ Content-Type: text/html; charset=utf-8
 <pre><code>bogie g controller comments index show create</code></pre>
 <pre><code>      create  app/controllers/comments_controller.go
       create  app/controllers/comments_controller_test.go
-      insert  app/controllers/application.go: Comments *CommentsController
+      insert  app/controllers/server.go: Comments *CommentsController
       insert  app/application.go: server.Comments = controllers.NewCommentsController(log)
       insert  app/controllers/routes.go: s.Comments.SetupRoutes(&amp;r.RouterGroup)</code></pre>
 <p>One controller is one Go file: a <code>CommentsController</code> type holding its dependencies, <code>SetupRoutes</code>, and one method per action, with a test beside it. The actions are stubs answering 501 until filled in:</p>
@@ -176,7 +176,7 @@ Content-Type: text/html; charset=utf-8
 <h2>The three markers</h2>
 <p>Go has no autoload: a controller exists only once it is constructed and mounted. That is three one-line insertions, each above a marker comment, and the generator makes all three, idempotently:</p>
 <ol>
-  <li><code>app/controllers/application.go</code>, above <code>// bogie:controllers</code>: a named field, <code>Comments *CommentsController</code>.</li>
+  <li><code>app/controllers/server.go</code>, above <code>// bogie:controllers</code>: a named field, <code>Comments *CommentsController</code>.</li>
   <li><code>app/application.go</code>, above <code>// bogie:wire</code>: its construction, <code>server.Comments = controllers.NewCommentsController(log)</code>.</li>
   <li><code>app/controllers/routes.go</code>, above <code>// bogie:routes</code>: its mount, <code>s.Comments.SetupRoutes(&amp;r.RouterGroup)</code>.</li>
 </ol>
@@ -224,7 +224,7 @@ POST     /comments                       app/controllers.(*CommentsController).C
       create  app/controllers/admin_controllers/admin_controllers_suite_test.go
       create  app/controllers/admin_controllers/reports_controller.go
       create  app/controllers/admin_controllers/reports_controller_test.go
-      insert  app/controllers/application.go: Admin *admin_controllers.Server
+      insert  app/controllers/server.go: Admin *admin_controllers.Server
       insert  app/application.go: server.Admin = admin_controllers.NewServer(log)
       insert  app/controllers/routes.go: s.Admin.SetupRoutes(&amp;r.RouterGroup)
       insert  app/controllers/admin_controllers/server.go: Reports *ReportsController

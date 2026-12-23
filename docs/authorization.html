@@ -63,7 +63,7 @@ bogie g scaffold post title:string body:text --policy</code></pre>
       create  app/services/posts/posts.go
       create  app/services/posts/posts_suite_test.go
       create  app/services/posts/posts_test.go
-      insert  app/controllers/application.go: Posts *PostsController
+      insert  app/controllers/server.go: Posts *PostsController
       insert  app/application.go: server.Posts = controllers.NewPostsController(posts.New(store, log), log)
       insert  app/controllers/routes.go: s.Posts.SetupRoutes(s.WithUser(&amp;r.RouterGroup))
          run  sqlc generate</code></pre>

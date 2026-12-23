@@ -210,7 +210,7 @@ bogie s
 <pre><code>      create  app/views/products.go
       create  app/controllers/products_controller.go
       create  app/controllers/products_controller_test.go
-      insert  app/controllers/application.go: Products *ProductsController
+      insert  app/controllers/server.go: Products *ProductsController
       insert  app/application.go: server.Products = controllers.NewProductsController(store, log)
       insert  app/controllers/routes.go: s.Products.SetupRoutes(&amp;r.RouterGroup)
 </code></pre>

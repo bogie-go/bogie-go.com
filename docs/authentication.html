@@ -153,7 +153,7 @@ Www-Authenticate: Bearer realm="blog", error="invalid_token"
       create  app/middlewares/require_api_key_test.go
       create  app/controllers/authentication_api_key.go
       create  cli_api_keys.go
-      insert  app/controllers/application.go: APIKeys *api_keys.Service
+      insert  app/controllers/server.go: APIKeys *api_keys.Service
       insert  app/application.go: server.APIKeys = api_keys.New(store)
       insert  main.go: "api_keys": runAPIKeys,
          run  go mod tidy

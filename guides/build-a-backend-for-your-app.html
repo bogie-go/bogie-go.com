@@ -85,7 +85,7 @@ bogie db:migrate</code></pre>
       create  app/views/tasks.go
       create  app/controllers/tasks_controller.go
       create  app/controllers/tasks_controller_test.go
-      insert  app/controllers/application.go: Tasks *TasksController
+      insert  app/controllers/server.go: Tasks *TasksController
       insert  app/application.go: server.Tasks = controllers.NewTasksController(store, log)
       insert  app/controllers/routes.go: s.Tasks.SetupRoutes(&amp;r.RouterGroup)
          run  sqlc generate

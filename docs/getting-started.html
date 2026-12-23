@@ -240,7 +240,7 @@ golangci-lint is not installed. Install it with:
 <pre><code>go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest</code></pre>
 <p><code>bogie doctor</code> is worth running any time the app feels off: it checks every marker the generators write is intact exactly once, that the pinned tools (goose, sqlc, credentials and Air) are still in <code>go.mod</code>, that the layout files generators depend on exist, and that every controller is both constructed and mounted. See <a href="testing.html">Testing and CI</a> for what each step of <code>bin/ci</code> does. A healthy app prints one <code>ok</code> line per check (trimmed):</p>
 <pre><code>    ok  bogie.toml
-    ok  marker bogie:controllers in app/controllers/application.go
+    ok  marker bogie:controllers in app/controllers/server.go
 ...
     ok  tool air
     ok  db/sqlc.yaml
@@ -262,7 +262,7 @@ All checks passed.</code></pre>
       create  app/views/products.go
       create  app/controllers/products_controller.go
       create  app/controllers/products_controller_test.go
-      insert  app/controllers/application.go: Products *ProductsController
+      insert  app/controllers/server.go: Products *ProductsController
       insert  app/application.go: server.Products = controllers.NewProductsController(store, log)
       insert  app/controllers/routes.go: s.Products.SetupRoutes(&amp;r.RouterGroup)
          run  sqlc generate</code></pre>
