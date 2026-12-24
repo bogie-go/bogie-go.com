@@ -42,6 +42,7 @@
 <p>Jobs are opt-in, but not a one-time choice: add River at <code>new</code> time with <code>--jobs</code>, or later, the moment you generate the first job.</p>
 <pre><code>bogie new blog --jobs</code></pre>
 <p>This runs <a href="https://riverqueue.com/">River</a> on the same Postgres the app already has: no Redis, a transactional enqueue, typed args. It adds a worker role, <code>app/jobs</code>, and <code>g job</code>.</p>
+<p>Want the standalone walkthrough? <a href="/guides/golang-cron-jobs.html">Golang cron jobs: schedule tasks with cron and River</a> covers scheduling with plain Go cron and River.</p>
 
 <h2>Adding jobs to an app that has none</h2>
 <p><code>bogie g job NAME</code> on an app made without <code>--jobs</code> adds jobs first, as if <code>--jobs</code> had been passed to <code>new</code>, then generates the job as usual:</p>

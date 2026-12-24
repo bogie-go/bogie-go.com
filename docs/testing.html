@@ -39,6 +39,8 @@
 <p class="guide-eyebrow">{{SECTION}}</p>
 <h1>Testing and CI</h1>
 
+<p>Want plain HTTP handler tests without Ginkgo? <a href="/guides/golang-http-test.html">Golang HTTP test: testing a REST API with httptest</a> covers Go&#39;s standard library approach on its own.</p>
+
 <h2>Where tests live</h2>
 <p>Every test in a generated app is a <a href="https://onsi.github.io/ginkgo/">Ginkgo</a> v2 spec with <a href="https://onsi.github.io/gomega/">Gomega</a> matchers: <code>Describe</code>, <code>Context</code>, <code>BeforeEach</code>, <code>It</code> and <code>Expect</code>. Unit and edge-case specs sit beside the code they test, in an external <code>_test</code> package (<code>package adapter_test</code>), so they use a package the way its callers do. When a spec needs something unexported, an <code>export_test.go</code> in the package exports it for tests only. There's no mocking library.</p>
 <p>Four things more than one package needs live in <code>test/</code>:</p>

@@ -39,6 +39,8 @@
 <p class="guide-eyebrow">{{SECTION}}</p>
 <h1>Deploying</h1>
 
+<p>Want the full walkthrough on a rented server, outside Bogie? <a href="/guides/deploy-go-app-vps-kamal.html">Golang Docker deploy to a VPS with Kamal</a> covers the Dockerfile, <code>deploy.yml</code>, secrets, staging and production.</p>
+
 <h2>One image, every role</h2>
 <p>The Dockerfile builds one binary that serves, works the queue (apps made with <code>--jobs</code>) and moves the schema, so a web container and a job container are always the same artifact, never built from different commits:</p>
 <pre><code>FROM golang:1.27-alpine AS builder
