@@ -69,10 +69,14 @@ config/credentials/production.yml.enc + config/credentials/production.key</code>
 <p>Each file is groups at the top level, with no section named after the app. A key's path gives its environment variable: <code>server.addr</code> is overridden by <code>SERVER_ADDR</code>, so a value can move between the file and the environment without renaming anything.</p>
 <pre><code>database:
   url: postgres://postgres:postgres@localhost:5440/blog_development?sslmode=disable
+secret_key_base: 3f9c...   # 64 random hex characters, since v1.2.3
 server:
   addr: ":8080"
   log_level: debug</code></pre>
 <p>The bundled Postgres port, 5440, is written into this file and into the defaults in <code>config/config.go</code>. Changing the port in <code>docker-compose.yml</code> alone is not enough: change <code>database.url</code> too (or set <code>DATABASE_URL</code> and <code>&lt;NAME&gt;_TEST_DATABASE_URL</code>), or the app keeps dialing 5440.</p>
+
+<h2 id="secret-key-base">secret_key_base</h2>
+<p>Since v1.2.3, <code>bogie new</code> writes a random <code>secret_key_base</code> into the development credentials: 32 bytes from <code>crypto/rand</code>, hex-encoded to 64 lowercase characters. A new environment's file gets its own the first time <code>make credentials ENV=staging</code> or <code>ENV=production</code> creates it. <code>config.Config</code> reads it as <code>SecretKeyBase</code>, and <code>SECRET_KEY_BASE</code> overrides the file. Boot does not require it, so an app made by an earlier Bogie, or one whose credentials have no <code>secret_key_base</code>, still starts. <code>bogie g config</code> refuses <code>secret_key_base</code> as a flat key, because the name is built into <code>Config</code>. An existing app gets the field from <a href="upgrading.html#v1-2-3"><code>bogie app:update</code></a>; its credentials files stay as they are.</p>
 
 <h2>Adding settings: bogie g config</h2>
 <p>Since v0.3.0, <code>bogie g config</code> adds your own settings, typed and validated at boot:</p>

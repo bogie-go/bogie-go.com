@@ -41,6 +41,15 @@
 <p>What each tagged release added or changed, newest first, in plain words. Each version links to its tag on GitHub, where the commit list lives. Changes marked <span class="badge-breaking">Breaking</span> can stop an existing app or setup working until you act; each one says what to do.</p>
 <pre><code>go install github.com/bogie-go/bogie@latest   # {{VERSION}} as of this build
 bogie version</code></pre>
+<section class="release" id="v1.2.3">
+<h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.2.3">v1.2.3</a> <span class="release-date">24 Dec 2026</span></h2>
+<ul>
+  <li><code>bogie new</code> writes a random <code>secret_key_base</code> into the development credentials, <code>config/credentials.yml.enc</code>: 32 bytes from <code>crypto/rand</code>, hex-encoded to 64 lowercase characters, as a flat top-level key beside <code>database:</code> and <code>server:</code>. Running <code>bogie new</code> again leaves an existing <code>config/master.key</code> or credentials file as it is. See <a href="configuration.html#secret-key-base">Configuration and credentials</a>.</li>
+  <li>The credentials library, <a href="https://github.com/bogie-go/credentials"><code>bogie-go/credentials</code></a>, moves to v1.6.1, and new apps pin it. A new environment's credentials file, made the first time <code>make credentials ENV=staging</code> or <code>ENV=production</code> opens it, now starts with its own random <code>secret_key_base</code> instead of the <code>initial: data</code> placeholder. Existing credentials files are never rewritten.</li>
+  <li><code>config.Config</code> gains <code>SecretKeyBase string</code> (<code>mapstructure:"secret_key_base"</code>), so <code>SECRET_KEY_BASE</code> overrides the file like any other setting. Boot does not require it: <code>validate()</code> passes when it is unset, so an older app still starts after <code>bogie app:update</code>. <code>bogie g config secret_key_base=...</code> is refused, because the name is built into <code>Config</code>. The generated <code>AGENTS.md</code> documents the key and its variable.</li>
+  <li>The APIs in the 1.0 compatibility promise do not change. See <a href="upgrading.html#v1-2-3">Moving an app from v1.2.2 to v1.2.3</a>.</li>
+</ul>
+</section>
 <section class="release" id="v1.2.2">
 <h2><a href="https://github.com/bogie-go/bogie/releases/tag/v1.2.2">v1.2.2</a> <span class="release-date">23 Dec 2026</span></h2>
 <ul>
