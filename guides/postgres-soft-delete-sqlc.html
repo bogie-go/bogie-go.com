@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postgres Soft Delete With sqlc: archived_at &amp; Indexes</title>
+<meta name="description" content="Implement soft deletes in Postgres and Go with sqlc: nullable archived_at, narrow COALESCE archive queries, partial unique indexes, and *time.Time mapping.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/postgres-soft-delete-sqlc.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Postgres Soft Delete With sqlc: archived_at &amp; Indexes">
+<meta property="og:description" content="Implement soft deletes in Postgres and Go with sqlc: nullable archived_at, narrow COALESCE archive queries, partial unique indexes, and *time.Time mapping.">
+<meta property="og:url" content="https://bogie-go.com/guides/postgres-soft-delete-sqlc.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Postgres Soft Delete With sqlc: archived_at &amp; Indexes">
+<meta name="twitter:description" content="Implement soft deletes in Postgres and Go with sqlc: nullable archived_at, narrow COALESCE archive queries, partial unique indexes, and *time.Time mapping.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Postgres soft delete in Go with sqlc: archived_at, narrow updates, and partial indexes", "name": "Postgres Soft Delete With sqlc: archived_at & Indexes", "description": "Implement soft deletes in Postgres and Go with sqlc: nullable archived_at, narrow COALESCE archive queries, partial unique indexes, and *time.Time mapping.", "url": "https://bogie-go.com/guides/postgres-soft-delete-sqlc.html", "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "postgres soft delete, soft delete postgres, golang soft delete, sqlc soft delete, partial unique index postgres", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/postgres-soft-delete-sqlc.html", "proficiencyLevel": "Intermediate"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why use archived_at timestamptz instead of a deleted boolean?", "acceptedAnswer": {"@type": "Answer", "text": "A nullable timestamptz records both whether a row is archived (archived_at IS NOT NULL) and when it happened, with no extra column. In Go with pgx/v5 and sqlc it maps cleanly to pgtype.Timestamptz, which converts to *time.Time (nil means active)."}}, {"@type": "Question", "name": "How do you let users reuse a unique slug or email after soft delete?", "acceptedAnswer": {"@type": "Answer", "text": "Replace a plain UNIQUE constraint with a partial unique index: CREATE UNIQUE INDEX projects_active_slug_idx ON projects (slug) WHERE archived_at IS NULL. Postgres enforces uniqueness only among active rows, and will return SQLSTATE 23505 if restoring an archived row collides with a live one."}}, {"@type": "Question", "name": "Why write a separate ArchiveProject query instead of updating the whole row?", "acceptedAnswer": {"@type": "Answer", "text": "A full-row UPDATE overwrites every column read earlier, so an archive request can silently revert concurrent updates to other columns (like counters or prices). A narrow UPDATE that sets only archived_at = COALESCE(archived_at, now()) avoids lost updates and keeps the original archive timestamp on repeat calls."}}, {"@type": "Question", "name": "When should you still use a hard DELETE instead of soft delete?", "acceptedAnswer": {"@type": "Answer", "text": "Use hard deletes for temporary data, unreferenced drafts, or legal erasure requests where the row must actually leave the database. Keep soft deletes for records referenced by historical foreign keys such as invoices, receipts, or audit trails."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Postgres Soft Delete With sqlc: archived_at & Indexes", "item": "https://bogie-go.com/guides/postgres-soft-delete-sqlc.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Postgres soft delete in Go with sqlc: archived_at, narrow updates, and partial indexes</h1>
+
+<p>To implement soft deletes in Postgres without breaking foreign keys, add a nullable <code>archived_at timestamptz</code> column, filter active queries with <code>WHERE archived_at IS NULL</code>, use a narrow <code>COALESCE(archived_at, now())</code> update so repeat archives keep their original timestamp, and swap plain <code>UNIQUE</code> constraints for a partial unique index. In Go with <code>sqlc</code> and <code>pgx/v5</code>, convert <code>pgtype.Timestamptz</code> to <code>*time.Time</code>.</p>
+<p>Every command and output below comes from a real run with Go 1.27.3, <code>sqlc v1.31.1</code>, <code>pgx/v5 v5.14.0</code>, and Postgres 16.</p>
+
+<h2>1. Schema with archived_at and a partial unique index</h2>
+<p>Save <code>db/migrate/001_create_projects.sql</code>. Notice the foreign key from <code>invoices</code> to <code>projects</code> and the partial unique index allowing slug reuse after archiving:</p>
+<pre><code class="language-sql">CREATE TABLE projects (
+    id          bigserial   PRIMARY KEY,
+    slug        text        NOT NULL,
+    name        text        NOT NULL,
+    archived_at timestamptz
+);
+
+-- Allow reusing a slug after the old project is archived.
+CREATE UNIQUE INDEX projects_active_slug_idx
+    ON projects (slug)
+    WHERE archived_at IS NULL;
+
+CREATE TABLE invoices (
+    id         bigserial PRIMARY KEY,
+    project_id bigint    NOT NULL REFERENCES projects (id),
+    amount     integer   NOT NULL
+);</code></pre>
+
+<h2>2. Narrow sqlc queries for archive and restore</h2>
+<p>Save <code>db/queries/projects.sql</code> and <code>sqlc.yaml</code>:</p>
+<pre><code class="language-sql">-- name: CreateProject :one
+INSERT INTO projects (slug, name) VALUES ($1, $2) RETURNING *;
+
+-- name: CreateInvoice :one
+INSERT INTO invoices (project_id, amount) VALUES ($1, $2) RETURNING *;
+
+-- name: ListActiveProjects :many
+SELECT * FROM projects WHERE archived_at IS NULL ORDER BY id;
+
+-- name: ArchiveProject :one
+UPDATE projects
+SET archived_at = COALESCE(archived_at, now())
+WHERE id = $1
+RETURNING *;
+
+-- name: RestoreProject :one
+UPDATE projects
+SET archived_at = NULL
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteProject :exec
+DELETE FROM projects WHERE id = $1;</code></pre>
+<pre><code class="language-yaml">version: &quot;2&quot;
+sql:
+  - engine: &quot;postgresql&quot;
+    schema: &quot;db/migrate&quot;
+    queries: &quot;db/queries&quot;
+    gen:
+      go:
+        package: &quot;db&quot;
+        out: &quot;db&quot;
+        sql_package: &quot;pgx/v5&quot;</code></pre>
+
+<h2>Hard delete vs soft delete at a glance</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Behavior</th>
+      <th>Hard <code>DELETE</code></th>
+      <th>Soft delete (<code>archived_at</code>)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Row referenced by FK (e.g. invoice)</td>
+      <td>Blocked (<code>SQLSTATE 23503</code>)</td>
+      <td>Allowed; history stays intact</td>
+    </tr>
+    <tr>
+      <td>Audit timestamp</td>
+      <td>Gone with the row</td>
+      <td>Preserved via <code>COALESCE(archived_at, now())</code></td>
+    </tr>
+    <tr>
+      <td>Uniqueness on active slugs</td>
+      <td>Automatic</td>
+      <td>Partial unique index <code>WHERE archived_at IS NULL</code></td>
+    </tr>
+    <tr>
+      <td>Concurrent edits</td>
+      <td>Row disappears</td>
+      <td>Narrow <code>UPDATE</code> leaves all other columns untouched</td>
+    </tr>
+    <tr>
+      <td>Query discipline</td>
+      <td>Simple <code>SELECT</code></td>
+      <td>Every active query must filter <code>WHERE archived_at IS NULL</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>3. Generate code and run the Go example</h2>
+<p>Save <code>main.go</code>, generate the typed Go package with <code>sqlc generate</code>, and run against a local Postgres 16 container:</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;context&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;os&quot;
+	&quot;time&quot;
+
+	&quot;github.com/jackc/pgx/v5&quot;
+	&quot;github.com/jackc/pgx/v5/pgtype&quot;
+
+	&quot;softdelete/db&quot;
+)
+
+func toTimePtr(ts pgtype.Timestamptz) *time.Time {
+	if !ts.Valid {
+		return nil
+	}
+	t := ts.Time
+	return &amp;t
+}
+
+func main() {
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, &quot;postgres://postgres:postgres@127.0.0.1:55434/projects?sslmode=disable&quot;)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer conn.Close(ctx)
+
+	schema, err := os.ReadFile(&quot;db/migrate/001_create_projects.sql&quot;)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, string(schema)); err != nil {
+		log.Fatal(err)
+	}
+
+	q := db.New(conn)
+
+	p1, err := q.CreateProject(ctx, db.CreateProjectParams{Slug: &quot;alpha&quot;, Name: &quot;Alpha&quot;})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := q.CreateProject(ctx, db.CreateProjectParams{Slug: &quot;beta&quot;, Name: &quot;Beta&quot;}); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := q.CreateInvoice(ctx, db.CreateInvoiceParams{ProjectID: p1.ID, Amount: 5000}); err != nil {
+		log.Fatal(err)
+	}
+
+	// Hard DELETE fails because invoices references projects(id).
+	if err := q.DeleteProject(ctx, p1.ID); err != nil {
+		fmt.Println(&quot;hard delete error:&quot;, err)
+	}
+
+	// Archive keeps the row and preserves the original timestamp on repeat calls.
+	arch1, err := q.ArchiveProject(ctx, p1.ID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	arch2, err := q.ArchiveProject(ctx, p1.ID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(&quot;archived_at preserved:&quot;, arch1.ArchivedAt.Time.Equal(arch2.ArchivedAt.Time))
+
+	// Active list hides archived rows.
+	active, err := q.ListActiveProjects(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf(&quot;active count: %d (first=%s)\n&quot;, len(active), active[0].Slug)
+
+	// Partial unique index lets a new active project reuse slug &quot;alpha&quot;.
+	p3, err := q.CreateProject(ctx, db.CreateProjectParams{Slug: &quot;alpha&quot;, Name: &quot;Alpha v2&quot;})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf(&quot;reused slug id=%d name=%s archived_at=%v\n&quot;, p3.ID, p3.Name, toTimePtr(p3.ArchivedAt))
+
+	// Restoring p1 while active &quot;alpha&quot; exists conflicts on the partial unique index.
+	if _, err := q.RestoreProject(ctx, p1.ID); err != nil {
+		fmt.Println(&quot;restore conflict:&quot;, err)
+	}
+}</code></pre>
+<pre><code class="language-sh">docker run -d --name softdelete-pg \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=projects \
+  -p 127.0.0.1:55434:5432 \
+  postgres:16-alpine
+
+sqlc generate
+go run .</code></pre>
+<pre><code>hard delete error: ERROR: update or delete on table "projects" violates foreign key constraint "invoices_project_id_fkey" on table "invoices" (SQLSTATE 23503)
+archived_at preserved: true
+active count: 1 (first=beta)
+reused slug id=3 name=Alpha v2 archived_at=&lt;nil&gt;
+restore conflict: ERROR: duplicate key value violates unique constraint "projects_active_slug_idx" (SQLSTATE 23505)</code></pre>
+
+<h2>Practical notes</h2>
+<ul>
+  <li><strong>Map <code>pgtype.Timestamptz</code> to <code>*time.Time</code> in Go.</strong> A plain <code>time.Time</code> defaults to year 1 instead of "never archived"; a pointer serializes honestly as JSON <code>null</code> when active.</li>
+  <li><strong>Handle <code>SQLSTATE 23505</code> on restore.</strong> If a new active row claimed the slug while the old row was archived, Postgres refuses the restore instead of creating duplicates.</li>
+  <li><strong>Lock full-row edits separately.</strong> When an edit endpoint reads a row, merges JSON, and writes every column back, wrap it in <code>SELECT ... FOR UPDATE</code> inside a transaction so concurrent updates are never lost.</li>
+</ul>
+
+<h2>FAQ</h2>
+<h3>Why use archived_at timestamptz instead of a deleted boolean?</h3>
+<p>A nullable timestamptz records both whether a row is archived (archived_at IS NOT NULL) and when it happened, with no extra column. In Go with pgx/v5 and sqlc it maps cleanly to pgtype.Timestamptz, which converts to *time.Time (nil means active).</p>
+<h3>How do you let users reuse a unique slug or email after soft delete?</h3>
+<p>Replace a plain UNIQUE constraint with a partial unique index: CREATE UNIQUE INDEX projects_active_slug_idx ON projects (slug) WHERE archived_at IS NULL. Postgres enforces uniqueness only among active rows, and will return SQLSTATE 23505 if restoring an archived row collides with a live one.</p>
+<h3>Why write a separate ArchiveProject query instead of updating the whole row?</h3>
+<p>A full-row UPDATE overwrites every column read earlier, so an archive request can silently revert concurrent updates to other columns (like counters or prices). A narrow UPDATE that sets only archived_at = COALESCE(archived_at, now()) avoids lost updates and keeps the original archive timestamp on repeat calls.</p>
+<h3>When should you still use a hard DELETE instead of soft delete?</h3>
+<p>Use hard deletes for temporary data, unreferenced drafts, or legal erasure requests where the row must actually leave the database. Keep soft deletes for records referenced by historical foreign keys such as invoices, receipts, or audit trails.</p>
+
+<section class="sample-cta">
+<h2>Where to go next</h2>
+<p>Setting up migrations and typed queries from scratch? Start with <a href="/guides/sqlc-goose-golang.html">sqlc and goose in Go</a> or read <a href="/guides/go-rest-api-postgres.html">building a REST API with Postgres</a>. Browse <a href="/guides/">all Go guides</a>.</p>
+<p>Archiving records safely—including <code>bogie model:sync</code> for nullable columns, narrow queries, and <code>SELECT ... FOR UPDATE</code>—is covered in Chapter 12 of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>

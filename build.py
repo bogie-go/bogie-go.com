@@ -82,6 +82,7 @@ GUIDES = [
     ("sqlc-goose-golang", "sqlc golang and goose migrations: a Postgres tutorial"),
     ("golang-http-test", "Golang HTTP test: testing a REST API with httptest"),
     ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
+    ("postgres-soft-delete-sqlc", "Postgres Soft Delete With sqlc: archived_at & Indexes"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
