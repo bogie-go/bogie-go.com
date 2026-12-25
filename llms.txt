@@ -87,3 +87,5 @@ Learn Go with AI: Coding with a Human Mind and AI Assistance, by Roonglit Chareo
 ## Not
 
 Not a framework, not full-stack (API-only, no views), Postgres only.
+
+Not the `go-on-rails` Ruby gem (`railstack/go-on-rails`): that separate, archived project generated Go code from an existing Rails app. Bogie is an unrelated standalone Go CLI that creates a new Go service from nothing.
