@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAPI in Go: Validate Your REST API With kin-openapi</title>
+<meta name="description" content="Write an OpenAPI 3.0.3 spec for a Go REST API and enforce it in go test with kin-openapi: catch leaked JSON fields and undocumented routes both ways.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/openapi-golang.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="OpenAPI in Go: Validate Your REST API With kin-openapi">
+<meta property="og:description" content="Write an OpenAPI 3.0.3 spec for a Go REST API and enforce it in go test with kin-openapi: catch leaked JSON fields and undocumented routes both ways.">
+<meta property="og:url" content="https://bogie-go.com/guides/openapi-golang.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenAPI in Go: Validate Your REST API With kin-openapi">
+<meta name="twitter:description" content="Write an OpenAPI 3.0.3 spec for a Go REST API and enforce it in go test with kin-openapi: catch leaked JSON fields and undocumented routes both ways.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "OpenAPI in Go: validate your REST API against a spec with kin-openapi", "name": "OpenAPI in Go: Validate Your REST API With kin-openapi", "description": "Write an OpenAPI 3.0.3 spec for a Go REST API and enforce it in go test with kin-openapi: catch leaked JSON fields and undocumented routes both ways.", "url": "https://bogie-go.com/guides/openapi-golang.html", "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "openapi golang, go openapi, kin-openapi, go api contract test, openapi validation go", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/openapi-golang.html", "proficiencyLevel": "Intermediate"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is OpenAPI the same as Swagger?", "acceptedAnswer": {"@type": "Answer", "text": "OpenAPI is the current standard name for what used to be called Swagger. OpenAPI 3.0.3 (used in this guide) replaced Swagger 2.0, while tools like Swagger UI still render OpenAPI files for humans to browse."}}, {"@type": "Question", "name": "Should I write openapi.yaml by hand or generate it from Go comments?", "acceptedAnswer": {"@type": "Answer", "text": "Writing docs/openapi.yaml by hand keeps the contract separate from your handlers, so an accidental code change cannot quietly rewrite the spec. Pair it with kin-openapi tests in go test so the build catches any mismatch between code and spec."}}, {"@type": "Question", "name": "Why not combine allOf with additionalProperties: false in OpenAPI 3.0?", "acceptedAnswer": {"@type": "Answer", "text": "In OpenAPI 3.0, each branch inside allOf validates independently. If a base schema sets additionalProperties: false, it rejects fields added by the extending schema, so no real JSON response can pass. Repeating shared fields keeps strict checking working."}}, {"@type": "Question", "name": "Does kin-openapi work with Gin or Chi?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. kin-openapi validates standard *http.Request and httptest.ResponseRecorder values, so it works with net/http, Gin, Chi, or any router that implements http.Handler. For Gin route checks, translate :id parameters to {id} before comparing against doc.Paths."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "OpenAPI in Go: Validate Your REST API With kin-openapi", "item": "https://bogie-go.com/guides/openapi-golang.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>OpenAPI in Go: validate your REST API against a spec with kin-openapi</h1>
+
+<p>Write an <strong>OpenAPI 3.0.3</strong> specification in <code>docs/openapi.yaml</code>, then use <code>kin-openapi</code> inside <code>go test</code> to fail the build whenever a response leaks an undocumented JSON field or a route drifts from the spec. The example below is a tiny plain <code>net/http</code> bookmarks API—no framework and no generated code comments required.</p>
+<p>Every command and every output on this page comes from a real run with Go 1.27.3, <code>github.com/getkin/kin-openapi v0.154.0</code>, and <code>github.com/gorilla/mux v1.8.0</code>.</p>
+
+<h2>What you need</h2>
+<p>Create a new Go module, add <code>kin-openapi</code>, and run <code>go mod tidy</code> so its router dependency (<code>gorilla/mux</code>) is recorded in <code>go.mod</code>:</p>
+<pre><code class="language-sh">mkdir -p bookmarks/docs &amp;&amp; cd bookmarks
+go mod init bookmarks
+go get github.com/getkin/kin-openapi
+go mod tidy</code></pre>
+<pre><code>go: creating new go.mod: module bookmarks
+go: to add module requirements and sums:
+	go mod tidy
+go: downloading github.com/getkin/kin-openapi v0.154.0
+go: added github.com/getkin/kin-openapi v0.154.0
+go: downloading github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+go: downloading go.yaml.in/yaml/v4 v4.0.0
+go: downloading github.com/gorilla/mux v1.8.0</code></pre>
+
+<h2>Write the contract in docs/openapi.yaml</h2>
+<p>OpenAPI describes each path, status code, and JSON body schema in YAML. Putting shared definitions under <code>components</code> keeps every endpoint pointing at one error shape and one <code>Bookmark</code> schema:</p>
+<pre><code class="language-yaml">openapi: 3.0.3
+info:
+  title: Bookmarks API
+  version: &quot;1.0&quot;
+  description: A small JSON API for saving bookmarks.
+
+paths:
+  /bookmarks:
+    get:
+      summary: List saved bookmarks
+      responses:
+        &quot;200&quot;:
+          description: Saved bookmarks
+          content:
+            application/json:
+              schema: { $ref: &quot;#/components/schemas/BookmarkList&quot; }
+    post:
+      summary: Save a bookmark
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: &quot;#/components/schemas/NewBookmark&quot; }
+      responses:
+        &quot;201&quot;:
+          description: The created bookmark
+          content:
+            application/json:
+              schema: { $ref: &quot;#/components/schemas/Bookmark&quot; }
+        &quot;400&quot;: { $ref: &quot;#/components/responses/Error&quot; }
+
+  /bookmarks/{id}:
+    get:
+      summary: Get one bookmark
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        &quot;200&quot;:
+          description: The bookmark
+          content:
+            application/json:
+              schema: { $ref: &quot;#/components/schemas/Bookmark&quot; }
+        &quot;404&quot;: { $ref: &quot;#/components/responses/Error&quot; }
+
+components:
+  schemas:
+    Bookmark:
+      type: object
+      additionalProperties: false
+      required: [id, url, title]
+      properties:
+        id: { type: integer, minimum: 1 }
+        url: { type: string }
+        title: { type: string }
+
+    NewBookmark:
+      type: object
+      additionalProperties: false
+      required: [url, title]
+      properties:
+        url: { type: string }
+        title: { type: string }
+
+    BookmarkList:
+      type: object
+      additionalProperties: false
+      required: [bookmarks]
+      properties:
+        bookmarks:
+          type: array
+          items: { $ref: &quot;#/components/schemas/Bookmark&quot; }
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string }
+
+  responses:
+    Error:
+      description: Something the client must fix or that was not found
+      content:
+        application/json:
+          schema: { $ref: &quot;#/components/schemas/Error&quot; }</code></pre>
+<p>Two details do most of the real work here:</p>
+<ul>
+  <li><strong><code>additionalProperties: false</code> turns the spec into a leak guard.</strong> If a refactor adds or renames a JSON field—say, exposing an internal column or changing <code>url</code> to <code>href</code>—the contract test fails instead of silently breaking clients.</li>
+  <li><strong>Avoid combining <code>allOf</code> with <code>additionalProperties: false</code> in OpenAPI 3.0.</strong> Each schema inside <code>allOf</code> is checked on its own, so a strict base schema rejects fields added by the extending schema. Repeating a few fields keeps strict validation intact.</li>
+</ul>
+
+<h2>Build the API (plain net/http)</h2>
+<p>The API keeps bookmarks in memory and exposes three public routes plus <code>GET /healthz</code> for operations. Recording each route pattern in <code>a.routes</code> lets the route test verify the contract in both directions:</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;encoding/json&quot;
+	&quot;net/http&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+	&quot;sync&quot;
+)
+
+type Bookmark struct {
+	ID    int    `json:&quot;id&quot;`
+	URL   string `json:&quot;url&quot;`
+	Title string `json:&quot;title&quot;`
+}
+
+type App struct {
+	mu     sync.Mutex
+	nextID int
+	items  []Bookmark
+	mux    *http.ServeMux
+	routes []string
+}
+
+func NewApp() *App {
+	a := &amp;App{
+		nextID: 1,
+		items:  []Bookmark{},
+		mux:    http.NewServeMux(),
+	}
+	a.handle(&quot;GET /bookmarks&quot;, a.listBookmarks)
+	a.handle(&quot;POST /bookmarks&quot;, a.createBookmark)
+	a.handle(&quot;GET /bookmarks/{id}&quot;, a.getBookmark)
+	a.handle(&quot;GET /healthz&quot;, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(&quot;ok&quot;))
+	})
+	return a
+}
+
+func (a *App) handle(pattern string, fn http.HandlerFunc) {
+	a.routes = append(a.routes, pattern)
+	a.mux.HandleFunc(pattern, fn)
+}
+
+func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a.mux.ServeHTTP(w, r)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (a *App) listBookmarks(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{&quot;bookmarks&quot;: a.items})
+}
+
+func (a *App) createBookmark(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		URL   string `json:&quot;url&quot;`
+		Title string `json:&quot;title&quot;`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&amp;in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+	if strings.TrimSpace(in.URL) == &quot;&quot; || strings.TrimSpace(in.Title) == &quot;&quot; {
+		writeJSON(w, http.StatusBadRequest, map[string]string{&quot;error&quot;: &quot;url and title are required&quot;})
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	b := Bookmark{ID: a.nextID, URL: in.URL, Title: in.Title}
+	a.nextID++
+	a.items = append(a.items, b)
+	writeJSON(w, http.StatusCreated, b)
+}
+
+func (a *App) getBookmark(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue(&quot;id&quot;))
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{&quot;error&quot;: &quot;bookmark not found&quot;})
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, b := range a.items {
+		if b.ID == id {
+			writeJSON(w, http.StatusOK, b)
+			return
+		}
+	}
+	writeJSON(w, http.StatusNotFound, map[string]string{&quot;error&quot;: &quot;bookmark not found&quot;})
+}
+
+func main() {
+	http.ListenAndServe(&quot;:8080&quot;, NewApp())
+}</code></pre>
+<p>If you want the same API backed by Postgres and Gin, see the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> and the <a href="/guides/golang-http-test.html">Golang HTTP test guide</a>.</p>
+
+<h2>Validate responses and routes in go test</h2>
+<p>Create <code>contract_test.go</code>. It checks two things: every response matches the status and schema in <code>docs/openapi.yaml</code>, and the set of served public routes matches the set of documented operations exactly.</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;bytes&quot;
+	&quot;context&quot;
+	&quot;io&quot;
+	&quot;net/http&quot;
+	&quot;net/http/httptest&quot;
+	&quot;slices&quot;
+	&quot;strings&quot;
+	&quot;testing&quot;
+
+	&quot;github.com/getkin/kin-openapi/openapi3&quot;
+	&quot;github.com/getkin/kin-openapi/openapi3filter&quot;
+	&quot;github.com/getkin/kin-openapi/routers&quot;
+	&quot;github.com/getkin/kin-openapi/routers/gorillamux&quot;
+)
+
+func loadContract(t *testing.T) (*openapi3.T, routers.Router) {
+	t.Helper()
+	doc, err := openapi3.NewLoader().LoadFromFile(&quot;docs/openapi.yaml&quot;)
+	if err != nil {
+		t.Fatalf(&quot;load openapi.yaml: %v&quot;, err)
+	}
+	if err := doc.Validate(context.Background()); err != nil {
+		t.Fatalf(&quot;invalid openapi.yaml: %v&quot;, err)
+	}
+	router, err := gorillamux.NewRouter(doc)
+	if err != nil {
+		t.Fatalf(&quot;build router: %v&quot;, err)
+	}
+	return doc, router
+}
+
+func conforms(t *testing.T, app *App, contract routers.Router, req *http.Request) *httptest.ResponseRecorder {
+	t.Helper()
+	route, params, err := contract.FindRoute(req)
+	if err != nil {
+		t.Fatalf(&quot;%s %s is not in the contract: %v&quot;, req.Method, req.URL.Path, err)
+	}
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, req)
+
+	in := &amp;openapi3filter.RequestValidationInput{
+		Request:    req,
+		PathParams: params,
+		Route:      route,
+	}
+	err = openapi3filter.ValidateResponse(req.Context(), &amp;openapi3filter.ResponseValidationInput{
+		RequestValidationInput: in,
+		Status:                 res.Code,
+		Header:                 res.Header(),
+		Body:                   io.NopCloser(bytes.NewReader(res.Body.Bytes())),
+	})
+	if err != nil {
+		t.Fatalf(&quot;response for %s %s broke the contract:\n%v\nbody: %s&quot;, req.Method, req.URL.Path, err, res.Body.String())
+	}
+	return res
+}
+
+func TestContractResponses(t *testing.T) {
+	_, contract := loadContract(t)
+	app := NewApp()
+
+	// Empty list
+	res := conforms(t, app, contract, httptest.NewRequest(http.MethodGet, &quot;/bookmarks&quot;, nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf(&quot;GET /bookmarks: got %d, want 200&quot;, res.Code)
+	}
+
+	// Valid create
+	req := httptest.NewRequest(http.MethodPost, &quot;/bookmarks&quot;, strings.NewReader(`{&quot;url&quot;:&quot;https://go.dev&quot;,&quot;title&quot;:&quot;Go&quot;}`))
+	req.Header.Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+	if res := conforms(t, app, contract, req); res.Code != http.StatusCreated {
+		t.Fatalf(&quot;POST /bookmarks: got %d, want 201&quot;, res.Code)
+	}
+
+	// Invalid create (missing url) — request validation is skipped so 400 is testable
+	bad := httptest.NewRequest(http.MethodPost, &quot;/bookmarks&quot;, strings.NewReader(`{&quot;title&quot;:&quot;Missing URL&quot;}`))
+	bad.Header.Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+	if res := conforms(t, app, contract, bad); res.Code != http.StatusBadRequest {
+		t.Fatalf(&quot;POST /bookmarks invalid: got %d, want 400&quot;, res.Code)
+	}
+
+	// Get existing and missing bookmark
+	if res := conforms(t, app, contract, httptest.NewRequest(http.MethodGet, &quot;/bookmarks/1&quot;, nil)); res.Code != http.StatusOK {
+		t.Fatalf(&quot;GET /bookmarks/1: got %d, want 200&quot;, res.Code)
+	}
+	if res := conforms(t, app, contract, httptest.NewRequest(http.MethodGet, &quot;/bookmarks/999&quot;, nil)); res.Code != http.StatusNotFound {
+		t.Fatalf(&quot;GET /bookmarks/999: got %d, want 404&quot;, res.Code)
+	}
+}
+
+func TestContractRoutes(t *testing.T) {
+	doc, _ := loadContract(t)
+	app := NewApp()
+
+	var documented []string
+	for path, item := range doc.Paths.Map() {
+		for method := range item.Operations() {
+			documented = append(documented, method+&quot; &quot;+path)
+		}
+	}
+
+	var served []string
+	for _, r := range app.routes {
+		if r == &quot;GET /healthz&quot; {
+			continue
+		}
+		served = append(served, r)
+	}
+
+	slices.Sort(documented)
+	slices.Sort(served)
+	if !slices.Equal(served, documented) {
+		t.Fatalf(&quot;routes mismatch:\n  served:     %v\n  documented: %v&quot;, served, documented)
+	}
+}</code></pre>
+<p>Notice what <code>conforms</code> intentionally skips: <strong>request validation</strong>. <code>kin-openapi</code> can validate incoming requests too, but skipping it here lets you send invalid JSON or missing fields on purpose and verify that your <code>400</code> and <code>404</code> error responses also match the contract.</p>
+<p>Also notice <code>doc.Validate(context.Background())</code> in <code>loadContract</code>: a broken OpenAPI file fails right away instead of quietly validating nothing.</p>
+<p>Run the suite:</p>
+<pre><code class="language-sh">go test -v ./...</code></pre>
+<pre><code>=== RUN   TestContractResponses
+--- PASS: TestContractResponses
+=== RUN   TestContractRoutes
+--- PASS: TestContractRoutes
+PASS
+ok  	bookmarks</code></pre>
+<p>(Timings from <code>go test</code> are left out above.)</p>
+
+<h3>Using Gin instead of net/http?</h3>
+<p>Gin writes path parameters as <code>:id</code> instead of OpenAPI's <code>{id}</code>. When reading <code>router.Routes()</code> in <code>TestContractRoutes</code>, convert each Gin path before comparing:</p>
+<pre><code class="language-go">func openAPIPath(ginPath string) string {
+	parts := strings.Split(ginPath, "/")
+	for i, p := range parts {
+		if name, ok := strings.CutPrefix(p, ":"); ok {
+			parts[i] = "{" + name + "}"
+		}
+	}
+	return strings.Join(parts, "/")
+}</code></pre>
+
+<h2>Break the contract both ways</h2>
+<p>A contract test you have never seen fail is hard to trust. Break it from the code side first by changing <code>Bookmark.URL</code>'s tag on line 13 of <code>main.go</code> from <code>json:"url"</code> to <code>json:"href"</code>, then run <code>go test -v -run TestContractResponses ./...</code>:</p>
+<pre><code>=== RUN   TestContractResponses
+    contract_test.go:74: response for POST /bookmarks broke the contract:
+        response body doesn't match schema #/components/schemas/Bookmark: property "href" is unsupported
+        Schema:
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "url",
+              "title"
+            ],
+            "type": "object"
+          }
+
+        Value:
+          {
+            "href": "https://go.dev",
+            "id": 1,
+            "title": "Go"
+          }
+
+        body: {"id":1,"href":"https://go.dev","title":"Go"}
+--- FAIL: TestContractResponses
+FAIL
+FAIL	bookmarks
+FAIL</code></pre>
+<p>That rename would have compiled cleanly and slipped past any test that did not inspect every field name. <code>kin-openapi</code> pinpoints the exact offending field. Change the tag back to <code>json:"url"</code>.</p>
+<p>Now break it from the route side by registering an undocumented <code>GET /tags</code> handler before <code>GET /healthz</code> and running <code>go test -v -run TestContractRoutes ./...</code>:</p>
+<pre><code>=== RUN   TestContractRoutes
+    contract_test.go:116: routes mismatch:
+          served:     [GET /bookmarks GET /bookmarks/{id} GET /tags POST /bookmarks]
+          documented: [GET /bookmarks GET /bookmarks/{id} POST /bookmarks]
+--- FAIL: TestContractRoutes
+FAIL
+FAIL	bookmarks
+FAIL</code></pre>
+<p>Remove <code>GET /tags</code> and re-run <code>go test -count=1 -v ./...</code>: both tests pass again.</p>
+
+<h2>Optional: browse your spec</h2>
+<p>Because <code>docs/openapi.yaml</code> stays honest in CI, any OpenAPI viewer or code generator can read it—such as a static HTML page pointing Redoc or Swagger UI at <code>docs/openapi.yaml</code>, or a client generator for mobile and web teams.</p>
+
+<h2>FAQ</h2>
+<h3>Is OpenAPI the same as Swagger?</h3>
+<p>OpenAPI is the current standard name for what used to be called Swagger. OpenAPI 3.0.3 (used in this guide) replaced Swagger 2.0, while tools like Swagger UI still render OpenAPI files for humans to browse.</p>
+<h3>Should I write openapi.yaml by hand or generate it from Go comments?</h3>
+<p>Writing docs/openapi.yaml by hand keeps the contract separate from your handlers, so an accidental code change cannot quietly rewrite the spec. Pair it with kin-openapi tests in go test so the build catches any mismatch between code and spec.</p>
+<h3>Why not combine allOf with additionalProperties: false in OpenAPI 3.0?</h3>
+<p>In OpenAPI 3.0, each branch inside allOf validates independently. If a base schema sets additionalProperties: false, it rejects fields added by the extending schema, so no real JSON response can pass. Repeating shared fields keeps strict checking working.</p>
+<h3>Does kin-openapi work with Gin or Chi?</h3>
+<p>Yes. kin-openapi validates standard *http.Request and httptest.ResponseRecorder values, so it works with net/http, Gin, Chi, or any router that implements http.Handler. For Gin route checks, translate :id parameters to {id} before comparing against doc.Paths.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A hand-written OpenAPI 3.0.3 contract in <code>docs/openapi.yaml</code> and two <code>go test</code> checks powered by <code>kin-openapi</code>: one verifying every response (including errors) against strict schemas, and one confirming served routes match documented routes in both directions. See <a href="/guides/">all Go guides</a> or pair this with the <a href="/guides/golang-http-test.html">Golang HTTP test guide</a>.</p>
+<p>Writing and testing a full API contract this way on a complete service is covered in Chapter 15 of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
