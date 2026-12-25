@@ -82,6 +82,7 @@ GUIDES = [
     ("sqlc-goose-golang", "sqlc golang and goose migrations: a Postgres tutorial"),
     ("golang-http-test", "Golang HTTP test: testing a REST API with httptest"),
     ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
+    ("golang-smtp-background-email", "Golang SMTP & River: Send Email in the Background"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on

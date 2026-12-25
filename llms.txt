@@ -18,6 +18,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [sqlc golang and goose migrations: a Postgres tutorial](https://bogie-go.com/guides/sqlc-goose-golang.html): use sqlc with Golang and Postgres: goose migrations for a small notes table, SQL queries with :one, :many and :execrows, typed Go code from sqlc generate, and a program that inserts, pages and filters rows.
 - [Golang HTTP test: testing a REST API with httptest](https://bogie-go.com/guides/golang-http-test.html): test a Golang REST API with httptest: handler unit tests with a fake store, a table-driven test for creating a note, and end-to-end tests against a real Postgres test database.
 - [Golang cron jobs: schedule tasks with cron and River](https://bogie-go.com/guides/golang-cron-jobs.html): run a scheduled job in Go with a time.Ticker loop, robfig/cron with a 5-field cron schedule, and River periodic jobs on Postgres, with the caveat that a run due while the worker restarts can be skipped, plus the Bogie shortcut with config/recurring.yml.
+- [Golang SMTP & River: Send Email in the Background](https://bogie-go.com/guides/golang-smtp-background-email.html): send email from Go with net/smtp and Mailpit using River background jobs queued inside the same Postgres transaction via InsertTx, including mail.ParseAddress for display names and at-least-once delivery caveats.
 
 ## Compare
 
