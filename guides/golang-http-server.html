@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang HTTP Server: Build a JSON API With net/http</title>
+<meta name="description" content="Build a Golang HTTP server with only the standard library: Go 1.22+ ServeMux routing, JSON CRUD handlers, consistent errors, and logging middleware.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/golang-http-server.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Golang HTTP Server: Build a JSON API With net/http">
+<meta property="og:description" content="Build a Golang HTTP server with only the standard library: Go 1.22+ ServeMux routing, JSON CRUD handlers, consistent errors, and logging middleware.">
+<meta property="og:url" content="https://bogie-go.com/guides/golang-http-server.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golang HTTP Server: Build a JSON API With net/http">
+<meta name="twitter:description" content="Build a Golang HTTP server with only the standard library: Go 1.22+ ServeMux routing, JSON CRUD handlers, consistent errors, and logging middleware.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Golang HTTP server: build a JSON API with only the standard library", "name": "Golang HTTP Server: Build a JSON API With net/http", "description": "Build a Golang HTTP server with only the standard library: Go 1.22+ ServeMux routing, JSON CRUD handlers, consistent errors, and logging middleware.", "url": "https://bogie-go.com/guides/golang-http-server.html", "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang http server, go net/http server, go servemux, golang json api standard library", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/golang-http-server.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do I need Gin or Chi to build a Go HTTP server?", "acceptedAnswer": {"@type": "Answer", "text": "No. Since Go 1.22, http.NewServeMux supports both HTTP methods and path parameters like GET /tasks/{id}. Many services start on net/http alone and only add a router when they want route groups, built-in middleware chains, or binding helpers."}}, {"@type": "Question", "name": "Why include the HTTP method in ServeMux patterns?", "acceptedAnswer": {"@type": "Answer", "text": "A pattern like /tasks matches every HTTP method. Writing GET /tasks and POST /tasks keeps them separate and lets ServeMux answer unsupported methods with 405 Method Not Allowed automatically."}}, {"@type": "Question", "name": "Why use http.Server instead of http.ListenAndServe?", "acceptedAnswer": {"@type": "Answer", "text": "http.ListenAndServe creates a server with no timeouts. Building your own &http.Server{...} lets you set ReadHeaderTimeout (and read, write, or idle timeouts) so slow clients cannot hold connections open indefinitely."}}, {"@type": "Question", "name": "Is a Go slice safe to share across HTTP handlers?", "acceptedAnswer": {"@type": "Answer", "text": "No. net/http runs each incoming request in its own goroutine, so reading and appending to a shared slice causes a data race. Guard it with sync.Mutex for demos, or move data into Postgres for real services."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Golang HTTP Server: Build a JSON API With net/http", "item": "https://bogie-go.com/guides/golang-http-server.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Golang HTTP server: build a JSON API with only the standard library</h1>
+
+<p>Go's standard <code>net/http</code> package includes everything needed to run a production-capable HTTP server with zero external dependencies. Since Go 1.22, <code>http.NewServeMux</code> supports method matching and path parameters like <code>GET /tasks/{id}</code>. Below is a complete, runnable JSON API with validation, consistent error responses, and request logging middleware.</p>
+<p>Every command and every output on this page comes from a real run with Go 1.27.3 and no third-party modules.</p>
+
+<h2>Start the project</h2>
+<pre><code class="language-sh">mkdir tasksapi &amp;&amp; cd tasksapi
+go mod init tasksapi</code></pre>
+
+<h2>Build the server in main.go</h2>
+<p>Save the following as <code>main.go</code>. It covers five everyday parts of a Go HTTP server: method-and-path routing with <code>http.NewServeMux</code>, path parameters via <code>r.PathValue</code>, JSON encoding and validation, consistent JSON error shapes, and a logging middleware wrapping the mux:</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;encoding/json&quot;
+	&quot;errors&quot;
+	&quot;log&quot;
+	&quot;net/http&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+	&quot;sync&quot;
+	&quot;time&quot;
+)
+
+type Task struct {
+	ID    int    `json:&quot;id&quot;`
+	Title string `json:&quot;title&quot;`
+	Done  bool   `json:&quot;done&quot;`
+}
+
+func (t Task) Validate() error {
+	if strings.TrimSpace(t.Title) == &quot;&quot; {
+		return errors.New(&quot;title is required&quot;)
+	}
+	return nil
+}
+
+var (
+	mu     sync.Mutex
+	nextID = 3
+	tasks  = []Task{
+		{ID: 1, Title: &quot;Read net/http docs&quot;, Done: true},
+		{ID: 2, Title: &quot;Write a JSON handler&quot;, Done: false},
+	}
+)
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{&quot;error&quot;: message})
+}
+
+func listTasks(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	defer mu.Unlock()
+	writeJSON(w, http.StatusOK, tasks)
+}
+
+func showTask(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue(&quot;id&quot;))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, &quot;invalid id&quot;)
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, t := range tasks {
+		if t.ID == id {
+			writeJSON(w, http.StatusOK, t)
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, &quot;task not found&quot;)
+}
+
+func createTask(w http.ResponseWriter, r *http.Request) {
+	var t Task
+	if err := json.NewDecoder(r.Body).Decode(&amp;t); err != nil {
+		writeError(w, http.StatusBadRequest, &quot;invalid JSON&quot;)
+		return
+	}
+	if err := t.Validate(); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	mu.Lock()
+	t.ID = nextID
+	nextID++
+	tasks = append(tasks, t)
+	mu.Unlock()
+	writeJSON(w, http.StatusCreated, t)
+}
+
+func logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		log.Printf(&quot;%s %s %s&quot;, r.Method, r.URL.Path, time.Since(start))
+	})
+}
+
+func main() {
+	mux := http.NewServeMux()
+	mux.HandleFunc(&quot;GET /health&quot;, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(&quot;ok\n&quot;))
+	})
+	mux.HandleFunc(&quot;GET /tasks&quot;, listTasks)
+	mux.HandleFunc(&quot;GET /tasks/{id}&quot;, showTask)
+	mux.HandleFunc(&quot;POST /tasks&quot;, createTask)
+
+	srv := &amp;http.Server{
+		Addr:              &quot;:8080&quot;,
+		Handler:           logRequests(mux),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	log.Println(&quot;listening on :8080&quot;)
+	log.Fatal(srv.ListenAndServe())
+}</code></pre>
+
+<h2>How the pieces fit together</h2>
+<ul>
+  <li><strong>Keep the HTTP method in every pattern.</strong> Code snippets written before Go 1.22 omit <code>GET</code> or <code>POST</code> because older <code>ServeMux</code> could only match paths. Keeping the method lets <code>GET /tasks</code> and <code>POST /tasks</code> share a path and returns <code>405 Method Not Allowed</code> automatically for other methods.</li>
+  <li><strong>Guard shared state with <code>sync.Mutex</code>.</strong> Every incoming request runs in its own goroutine, so appending to a shared slice without a lock is a data race.</li>
+  <li><strong>Use <code>writeJSON</code> and <code>writeError</code> instead of <code>http.Error</code>.</strong> Calling <code>http.Error</code> sends plain text while happy paths return JSON, forcing clients to parse two different formats.</li>
+  <li><strong>Wrap the mux in middleware.</strong> <code>logRequests</code> takes an <code>http.Handler</code> and returns an <code>http.Handler</code>, logging every route without touching a single handler. Note that recording the HTTP status code requires wrapping <code>http.ResponseWriter</code> yourself.</li>
+  <li><strong>Configure <code>http.Server</code> explicitly.</strong> Setting <code>ReadHeaderTimeout</code> protects against clients that stall while sending headers. Frameworks like Gin and Chi plug into this exact same <code>http.Server</code> via the <code>http.Handler</code> interface.</li>
+</ul>
+
+<h2>Run the server and test every route</h2>
+<p>Start the server in one terminal with <code>go run .</code> (or build and run it), then send requests from a second terminal:</p>
+<pre><code class="language-sh">curl -i http://localhost:8080/health
+curl -i -X POST http://localhost:8080/health
+curl http://localhost:8080/tasks
+curl http://localhost:8080/tasks/2
+curl -i http://localhost:8080/tasks/99
+curl -i -X POST http://localhost:8080/tasks -H 'Content-Type: application/json' -d '{"title":"Add logging middleware"}'
+curl -i -X POST http://localhost:8080/tasks -H 'Content-Type: application/json' -d '{"title":"   "}'</code></pre>
+<pre><code>HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+ok
+
+HTTP/1.1 405 Method Not Allowed
+Allow: GET, HEAD
+Content-Type: text/plain; charset=utf-8
+
+[{"id":1,"title":"Read net/http docs","done":true},{"id":2,"title":"Write a JSON handler","done":false}]
+
+{"id":2,"title":"Write a JSON handler","done":false}
+
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+{"error":"task not found"}
+
+HTTP/1.1 201 Created
+Content-Type: application/json
+{"id":3,"title":"Add logging middleware","done":false}
+
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/json
+{"error":"title is required"}</code></pre>
+<p>The server terminal prints one line per request (your timestamps and durations will differ):</p>
+<pre><code>2026/12/25 15:05:02 listening on :8080
+2026/12/25 15:05:02 GET /health 4.999µs
+2026/12/25 15:05:02 POST /health 32.951µs
+2026/12/25 15:05:02 GET /tasks 170.019µs
+2026/12/25 15:05:02 GET /tasks/2 24.956µs
+2026/12/25 15:05:02 GET /tasks/99 44.726µs
+2026/12/25 15:05:02 POST /tasks 61.442µs
+2026/12/25 15:05:02 POST /tasks 39.746µs</code></pre>
+
+<h2>Where a single-file server hits the wall</h2>
+<p>Stop the server, restart it, and request <code>GET /tasks</code>: task 3 is gone because everything lives in memory. Beyond three routes, the code you write is mostly decisions that have nothing to do with your product:</p>
+<table>
+  <thead>
+    <tr>
+      <th>Need</th>
+      <th>Single-file <code>net/http</code></th>
+      <th>Standard production stack</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Persistence</td>
+      <td>In-memory slice with <code>sync.Mutex</code> (lost on restart)</td>
+      <td>Postgres with <code>pgx</code>, <a href="/guides/sqlc-goose-golang.html"><code>sqlc</code>, and <code>goose</code></a></td>
+    </tr>
+    <tr>
+      <td>Response shapes</td>
+      <td>One struct for both storage and JSON output</td>
+      <td>Separate model and response view types so internal fields stay private</td>
+    </tr>
+    <tr>
+      <td>Error contract</td>
+      <td>Helper picked per file (<code>{"error":"..."}</code>)</td>
+      <td>One shared error shape and status policy across every endpoint</td>
+    </tr>
+    <tr>
+      <td>Observability</td>
+      <td>Method, path, and duration only</td>
+      <td>Status code wrapper, structured logs, and request IDs</td>
+    </tr>
+    <tr>
+      <td>Verification</td>
+      <td>Manual <code>curl</code> calls</td>
+      <td><a href="/guides/golang-http-test.html"><code>httptest</code> unit and database tests</a></td>
+    </tr>
+    <tr>
+      <td>Deployment</td>
+      <td>Local <code>go run .</code></td>
+      <td>Docker, TLS, and <a href="/guides/deploy-go-app-vps-kamal.html">VPS deploys with Kamal</a></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>FAQ</h2>
+<h3>Do I need Gin or Chi to build a Go HTTP server?</h3>
+<p>No. Since Go 1.22, http.NewServeMux supports both HTTP methods and path parameters like GET /tasks/{id}. Many services start on net/http alone and only add a router when they want route groups, built-in middleware chains, or binding helpers.</p>
+<h3>Why include the HTTP method in ServeMux patterns?</h3>
+<p>A pattern like /tasks matches every HTTP method. Writing GET /tasks and POST /tasks keeps them separate and lets ServeMux answer unsupported methods with 405 Method Not Allowed automatically.</p>
+<h3>Why use http.Server instead of http.ListenAndServe?</h3>
+<p>http.ListenAndServe creates a server with no timeouts. Building your own &amp;http.Server{...} lets you set ReadHeaderTimeout (and read, write, or idle timeouts) so slow clients cannot hold connections open indefinitely.</p>
+<h3>Is a Go slice safe to share across HTTP handlers?</h3>
+<p>No. net/http runs each incoming request in its own goroutine, so reading and appending to a shared slice causes a data race. Guard it with sync.Mutex for demos, or move data into Postgres for real services.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A zero-dependency Go HTTP server with Go 1.22+ <code>ServeMux</code> routing, JSON encoding and validation, consistent error shapes, and request logging middleware. Ready to add Postgres? Continue with the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> or browse <a href="/guides/">all Go guides</a>.</p>
+<p>Building the same idea alongside a full generated service—and seeing what each convention saves—is the subject of Chapter 18 of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
