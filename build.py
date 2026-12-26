@@ -82,6 +82,7 @@ GUIDES = [
     ("sqlc-goose-golang", "sqlc golang and goose migrations: a Postgres tutorial"),
     ("golang-http-test", "Golang HTTP test: testing a REST API with httptest"),
     ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
+    ("openapi-golang", "OpenAPI in Go: Validate Your REST API With kin-openapi"),
     ("golang-http-server", "Golang HTTP Server: Build a JSON API With net/http"),
 ]
 
@@ -1264,6 +1265,23 @@ def markdown_copies_list():
     return "\n".join(lines)
 
 
+
+def build_llms_full(llms_txt_rendered):
+    """Build /llms-full.txt by combining rendered llms.txt with all generated Markdown pages."""
+    ordered = (
+        [("docs", "index")] + [("docs", slug) for slug, _, _ in FLAT]
+        + [("guides", "index")] + [("guides", slug) for slug, _ in GUIDES]
+        + [("compare", "index")] + [("compare", slug) for slug, _ in COMPARE]
+    )
+    parts = [llms_txt_rendered.rstrip()]
+    for section, slug in ordered:
+        md_path = OUT / section / f"{slug}.md"
+        if not md_path.is_file():
+            sys.exit(f"error: llms-full.txt expected {md_path.relative_to(OUT)}")
+        parts.append(f"\n---\n\nSource: {SITE}/{section}/" + ("" if slug == "index" else f"{slug}.html") + "\n\n" + md_path.read_text().strip())
+    return "\n".join(parts) + "\n"
+
+
 def main():
     version = latest_version()
     if "<!-- @supporters -->" not in (ROOT / "index.html").read_text(encoding="utf-8"):
@@ -1279,6 +1297,7 @@ def main():
             sys.exit(f"error: COMPARE lists compare/{slug}.html, which does not exist")
     if OUT.exists():
         shutil.rmtree(OUT)
+    llms_rendered = None
     for src in ROOT.rglob("*"):
         rel = src.relative_to(ROOT)
         if rel.parts[0] in SKIP or src.is_dir() or rel == Path("sponsors.json"):
@@ -1332,8 +1351,12 @@ def main():
             if "@markdown-copies" in txt:
                 sys.exit("error: llms.txt marker left unreplaced")
             dst.write_text(txt)
+            llms_rendered = txt
         else:
             shutil.copy2(src, dst)
+    if llms_rendered is None:
+        sys.exit("error: llms.txt was not processed")
+    (OUT / "llms-full.txt").write_text(build_llms_full(llms_rendered))
     print(f"built {OUT.relative_to(ROOT)}/ with Bogie {version}")
 
 
