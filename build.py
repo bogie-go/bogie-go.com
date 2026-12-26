@@ -84,6 +84,7 @@ GUIDES = [
     ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
     ("openapi-golang", "OpenAPI in Go: Validate Your REST API With kin-openapi"),
     ("golang-http-server", "Golang HTTP Server: Build a JSON API With net/http"),
+    ("golang-smtp-background-email", "Golang SMTP & River: Send Email in the Background"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
