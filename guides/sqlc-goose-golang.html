@@ -276,6 +276,7 @@ goose: successfully migrated database to version: 20261216005728
 <section class="sample-cta">
 <h2>What you built</h2>
 <p>A <code>notes</code> table created and changed by goose migrations, SQL queries turned into typed Go functions by sqlc, and a small Go program that inserts, pages and filters notes through pgx. Put this behind HTTP routes and you have the data layer of an API; the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds one, and <a href="/guides/">all the articles</a> are listed together.</p>
+<p>Ready to archive rows instead of deleting them? See <a href="/guides/postgres-soft-delete-sqlc.html">Postgres soft deletes with <code>sqlc</code> and <code>archived_at</code></a>.</p>
 <p>The same two tools, used in a real shop backend, are in Chapter 3 and Appendix A of the <a href="/book.html">Bogie book</a>.</p>
 <p>Want a shortcut? Bogie is a command-line tool with Rails-style generators for Go APIs. <code>bogie g model note title body:text tag</code> writes the goose migration and the sqlc queries for a <code>notes</code> table, and the app it generates never imports Bogie. See <a href="/docs/getting-started.html">Getting started</a> and the <a href="/docs/">docs</a>.</p>
 <p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>

@@ -311,6 +311,7 @@ time=2026-12-17T18:21:42.401+07:00 level=INFO msg="worker draining" service=sche
 <section class="sample-cta">
 <h2>What you built</h2>
 <p>One scheduled job, <code>clean_expired_sessions</code>, run three ways: a <code>time.Ticker</code> loop, a robfig/cron schedule, and a River periodic job whose runs are rows in Postgres. If your service does not have its data layer yet, the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds one, and the <a href="/guides/sqlc-goose-golang.html">sqlc and goose guide</a> covers its queries and migrations. <a href="/guides/">All the articles</a> are listed together.</p>
+<p>Need event-driven jobs queued inside a Postgres transaction instead of a clock schedule? See <a href="/guides/golang-smtp-background-email.html">transactional background email in Go with River and SMTP</a>.</p>
 <p>Background jobs in a real shop backend, including retries and what happens when a job runs twice, are in Chapter 14 of the <a href="/book.html">Bogie book</a>.</p>
 <p>Want a shortcut? <code>bogie g job clean_expired_sessions --every "0 3 * * *"</code> writes the River job and adds its schedule to <code>config/recurring.yml</code>, and the app it generates never imports Bogie. See <a href="/docs/">the docs</a>.</p>
 <p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
