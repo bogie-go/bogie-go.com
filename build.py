@@ -83,6 +83,7 @@ GUIDES = [
     ("golang-http-test", "Golang HTTP test: testing a REST API with httptest"),
     ("golang-cron-jobs", "Golang cron jobs: schedule tasks with cron and River"),
     ("openapi-golang", "OpenAPI in Go: Validate Your REST API With kin-openapi"),
+    ("golang-http-server", "Golang HTTP Server: Build a JSON API With net/http"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
