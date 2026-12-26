@@ -153,6 +153,7 @@ production:
 
 // or, so the enqueue commits with the row:
 app.Jobs.InsertTx(ctx, tx, jobs.SendWelcomeArgs{}, nil)</code></pre>
+<p>For a complete standalone example of that transactional outbox pattern with Mailpit, see <a href="/guides/golang-smtp-background-email.html">sending background emails in Go with River and SMTP</a>.</p>
 
 <h2>Running the worker</h2>
 <pre><code>bogie worker</code></pre>

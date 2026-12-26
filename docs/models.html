@@ -182,7 +182,7 @@ go build ./... &amp;&amp; bogie test</code></pre>
 <p>With uncommitted changes, <code>bogie model:sync posts</code> stops with:</p>
 <pre><code>bogie: model:sync: the git tree has uncommitted changes; commit or stash them first, so the sync can be undone with git</code></pre>
 <p><strong>the git tree has uncommitted changes</strong>: <code>git commit</code> or <code>git stash</code>, then run it again.</p>
-<p>Add <code>:null</code> to an attribute for a column that may be NULL (<code>archived_at:datetime:null</code>): the field is a pointer, and a nullable datetime is <code>*time.Time</code>. <code>g scaffold</code> does not take <code>:null</code> yet.</p>
+<p>Add <code>:null</code> to an attribute for a column that may be NULL (<code>archived_at:datetime:null</code>): the field is a pointer, and a nullable datetime is <code>*time.Time</code>. <code>g scaffold</code> does not take <code>:null</code> yet. For the full pattern with <code>COALESCE</code> archive queries and partial unique indexes, see <a href="/guides/postgres-soft-delete-sqlc.html">soft deletes in Postgres with <code>sqlc</code></a>.</p>
 
 <h2>Running them</h2>
 <pre><code>bogie db:migrate

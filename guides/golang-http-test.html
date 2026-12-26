@@ -60,7 +60,7 @@
   <li><code>GET /notes/:id</code> shows one note, or answers 404 if it does not exist.</li>
   <li><code>POST /notes</code> creates a note. A body that is not JSON gets 400, and a missing or blank title gets 422.</li>
 </ul>
-<p>The <code>notes</code> table has <code>id</code>, <code>title</code>, <code>tag</code> and <code>created_at</code>. If you want to build an API like this first, see the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> and the <a href="/guides/sqlc-goose-golang.html">sqlc and goose guide</a>.</p>
+<p>The <code>notes</code> table has <code>id</code>, <code>title</code>, <code>tag</code> and <code>created_at</code>. If you want to build an API like this first, see the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a>, the <a href="/guides/sqlc-goose-golang.html">sqlc and goose guide</a>, or start with a zero-dependency <a href="/guides/golang-http-server.html">Go HTTP server with <code>net/http</code></a>.</p>
 <p>The handlers do not talk to pgx directly. They depend on a small interface, so a test can give them a fake:</p>
 <pre><code class="language-go">// Store is what the handlers need from the database.
 type Store interface {
@@ -301,7 +301,7 @@ FAIL</code></pre>
 
 <section class="sample-cta">
 <h2>What you built</h2>
-<p>Handler unit tests with <code>httptest</code> and a fake store, a table-driven test for creating a note, and end-to-end tests that run the whole API against a real Postgres test database, each starting from an empty table. The <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds the API these tests fit, and <a href="/guides/">all the articles</a> are listed together.</p>
+<p>Handler unit tests with <code>httptest</code> and a fake store, a table-driven test for creating a note, and end-to-end tests that run the whole API against a real Postgres test database, each starting from an empty table. The <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a> builds the API these tests fit, <a href="/guides/openapi-golang.html">validating responses against an OpenAPI spec with kin-openapi</a> adds contract checks on top, and <a href="/guides/">all the articles</a> are listed together.</p>
 <p>Testing a whole app this way, from the request down to the database, is the subject of Chapter 5 of the <a href="/book.html">Bogie book</a>.</p>
 <p>Want a shortcut? Bogie is a command-line tool with Rails-style generators for Go APIs, and the app it generates never imports Bogie. In a real run of Bogie v1.2.1, <code>bogie new</code> wrote test helpers in <code>test/testdb</code>, which opens the test database, migrates it and empties every table so each test starts from nothing, and in <code>test/testapp</code>. Then <code>bogie g scaffold note title body:text tag</code> wrote request tests in <code>app/controllers/notes_controller_test.go</code> for listing, showing, creating, updating and deleting notes, store tests in <code>db/adapter/notes_test.go</code>, including a table of not-found cases, model tests in <code>app/models/note_test.go</code>, and a factory in <code>test/factories/notes.go</code> that builds a valid note and saves it through the real store. Those tests use Ginkgo and Gomega on top of <code>go test</code>. See <a href="/docs/getting-started.html">Getting started</a> and the <a href="/docs/">docs</a>.</p>
 <p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>

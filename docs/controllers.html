@@ -238,6 +238,7 @@ POST     /comments                       app/controllers.(*CommentsController).C
 	Title string `json:"title"`
 	Body  string `json:"body"`
 }</code></pre>
+<p>To enforce those wire shapes automatically in tests, see how to <a href="/guides/openapi-golang.html">validate wire shapes against an OpenAPI spec with kin-openapi</a>.</p>
 
 <h2>Testing a controller</h2>
 <p>Since v0.4.1, a controller is tested by request specs beside it: Ginkgo specs that send real HTTP through the wired <code>Server</code> to the test database, with records arranged by <a href="testing.html#factories">factories</a>. A scaffold's specs cover list, show, create, update and delete, a 400 for a malformed body, and a 404 for an unknown id. A namespace package gets its own suite file, and its specs go through the same <code>app</code>. There is no fake-store controller test any more. The store interface beside the controller still keeps it honest about what it uses. See <a href="testing.html">Testing and CI</a>.</p>
