@@ -21,6 +21,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [OpenAPI in Go: Validate Your REST API With kin-openapi](https://bogie-go.com/guides/openapi-golang.html): write an OpenAPI 3.0.3 spec in docs/openapi.yaml and enforce responses (including additionalProperties: false) and served routes in go test with kin-openapi, using a standalone net/http bookmarks API with real run outputs and intentional failure checks.
 - [Golang HTTP Server: Build a JSON API With net/http](https://bogie-go.com/guides/golang-http-server.html): build a zero-dependency Go HTTP server with net/http: Go 1.22+ ServeMux method/path routing, JSON handlers with validation, consistent JSON errors, logging middleware, http.Server timeouts, and a comparison table showing where a single-file server hits the wall.
 - [Golang SMTP & River: Send Email in the Background](https://bogie-go.com/guides/golang-smtp-background-email.html): send email from Go with net/smtp and Mailpit using River background jobs queued inside the same Postgres transaction via InsertTx, including mail.ParseAddress for display names and at-least-once delivery caveats.
+- [Postgres Soft Delete With sqlc: archived_at & Indexes](https://bogie-go.com/guides/postgres-soft-delete-sqlc.html): soft deletes in Postgres and Go with sqlc using nullable archived_at timestamptz, narrow COALESCE(archived_at, now()) archive queries, partial unique indexes (WHERE archived_at IS NULL), and pgtype.Timestamptz to *time.Time mapping.
 
 ## Compare
 

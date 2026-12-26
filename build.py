@@ -85,6 +85,7 @@ GUIDES = [
     ("openapi-golang", "OpenAPI in Go: Validate Your REST API With kin-openapi"),
     ("golang-http-server", "Golang HTTP Server: Build a JSON API With net/http"),
     ("golang-smtp-background-email", "Golang SMTP & River: Send Email in the Background"),
+    ("postgres-soft-delete-sqlc", "Postgres Soft Delete With sqlc: archived_at & Indexes"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
