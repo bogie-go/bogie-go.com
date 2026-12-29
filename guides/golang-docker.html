@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang Docker: Multi-Stage Dockerfile With Compose</title>
+<meta name="description" content="Dockerize a Go app with a multi-stage Dockerfile: a static binary, a small Alpine or distroless image, a non-root user, and Compose with Postgres 16.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/golang-docker.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Golang Docker: Multi-Stage Dockerfile With Compose">
+<meta property="og:description" content="Dockerize a Go app with a multi-stage Dockerfile: a static binary, a small Alpine or distroless image, a non-root user, and Compose with Postgres 16.">
+<meta property="og:url" content="https://bogie-go.com/guides/golang-docker.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golang Docker: Multi-Stage Dockerfile With Compose">
+<meta name="twitter:description" content="Dockerize a Go app with a multi-stage Dockerfile: a static binary, a small Alpine or distroless image, a non-root user, and Compose with Postgres 16.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Golang Docker: containerize a Go API with a multi-stage Dockerfile and Compose", "name": "Golang Docker: Multi-Stage Dockerfile With Compose", "description": "Dockerize a Go app with a multi-stage Dockerfile: a static binary, a small Alpine or distroless image, a non-root user, and Compose with Postgres 16.", "url": "https://bogie-go.com/guides/golang-docker.html", "datePublished": "2026-12-29", "dateModified": "2026-12-29", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang docker, golang dockerfile, dockerize golang app, golang docker compose, go docker multi stage build, docker golang postgres", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/golang-docker.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why use a multi-stage Dockerfile for a Go app?", "acceptedAnswer": {"@type": "Answer", "text": "The builder stage needs the Go toolchain and the module cache to compile the program, but the running container does not. A multi-stage build compiles in a golang image and copies only the finished binary into a small runtime image, so the toolchain and source code are left behind."}}, {"@type": "Question", "name": "Should I use Alpine, distroless, or scratch as the runtime image?", "acceptedAnswer": {"@type": "Answer", "text": "All three work for a static Go binary. Alpine adds a shell and a package manager, which helps when you need to debug inside the container. Distroless static includes CA certificates, time zone data, and a non-root user, with no shell. Scratch is empty, so you must copy in CA certificates and user entries yourself if the app needs them."}}, {"@type": "Question", "name": "Why set CGO_ENABLED=0 when building a Go binary for Docker?", "acceptedAnswer": {"@type": "Answer", "text": "With CGO_ENABLED=0 the Go compiler produces a static binary that does not depend on the C library of the builder image. That binary can run on Alpine, distroless, or scratch without extra shared libraries."}}, {"@type": "Question", "name": "How does the app in Docker Compose reach Postgres?", "acceptedAnswer": {"@type": "Answer", "text": "Compose puts both services on one network, and each service name becomes a host name. The api service connects with a DATABASE_URL whose host is db, the name of the Postgres service. A depends_on condition of service_healthy makes the api wait until pg_isready succeeds."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Golang Docker: Multi-Stage Dockerfile With Compose", "item": "https://bogie-go.com/guides/golang-docker.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Golang Docker: containerize a Go API with a multi-stage Dockerfile and Compose</h1>
+
+<p>To dockerize a Go app, write a multi-stage Dockerfile: compile a static binary with <code>CGO_ENABLED=0</code> in a <code>golang</code> image, then copy only that binary into a small Alpine or distroless image and run it as a non-root user. Add a <code>.dockerignore</code>, then start the app and Postgres together with <code>docker compose</code> and check <code>/healthz</code>.</p>
+<p>Every command and output below comes from a real run with Go 1.27.3, <code>pgx/v5 v5.14.0</code>, Docker 26.1.5, Docker Compose 2.26.1, and Postgres 16.16. The base images are <code>golang:1.27-alpine</code>, <code>alpine:3.22</code>, <code>gcr.io/distroless/static-debian12:nonroot</code>, and <code>postgres:16</code>.</p>
+
+<h2>1. A small Go API to containerize</h2>
+<p>The example is a bookmarks API with three routes: <code>GET /healthz</code>, which pings Postgres, <code>GET /bookmarks</code>, and <code>POST /bookmarks</code>. It reads its database URL from <code>DATABASE_URL</code> and its port from <code>PORT</code>, so the same binary runs on your machine and in a container. If you want to build the HTTP side first, see <a href="/guides/golang-http-server.html">building a JSON API with net/http</a>.</p>
+
+<pre><code class="language-go">package main
+
+import (
+	&quot;context&quot;
+	&quot;encoding/json&quot;
+	&quot;log&quot;
+	&quot;net/http&quot;
+	&quot;os&quot;
+	&quot;time&quot;
+
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+)
+
+type Bookmark struct {
+	ID    int64  `json:&quot;id&quot;`
+	Title string `json:&quot;title&quot;`
+	URL   string `json:&quot;url&quot;`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func main() {
+	dbURL := os.Getenv(&quot;DATABASE_URL&quot;)
+	if dbURL == &quot;&quot; {
+		log.Fatal(&quot;DATABASE_URL is not set&quot;)
+	}
+	port := os.Getenv(&quot;PORT&quot;)
+	if port == &quot;&quot; {
+		port = &quot;8080&quot;
+	}
+
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+
+	_, err = pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS bookmarks (
+		id    bigserial PRIMARY KEY,
+		title text      NOT NULL,
+		url   text      NOT NULL
+	)`)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+
+	// Reports whether the app can reach Postgres.
+	mux.HandleFunc(&quot;GET /healthz&quot;, func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := pool.Ping(ctx); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{&quot;status&quot;: &quot;db unavailable&quot;})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	mux.HandleFunc(&quot;GET /bookmarks&quot;, func(w http.ResponseWriter, r *http.Request) {
+		rows, err := pool.Query(r.Context(), &quot;SELECT id, title, url FROM bookmarks ORDER BY id&quot;)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{&quot;error&quot;: &quot;query failed&quot;})
+			return
+		}
+		defer rows.Close()
+		list := []Bookmark{}
+		for rows.Next() {
+			var b Bookmark
+			if err := rows.Scan(&amp;b.ID, &amp;b.Title, &amp;b.URL); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{&quot;error&quot;: &quot;scan failed&quot;})
+				return
+			}
+			list = append(list, b)
+		}
+		writeJSON(w, http.StatusOK, list)
+	})
+
+	mux.HandleFunc(&quot;POST /bookmarks&quot;, func(w http.ResponseWriter, r *http.Request) {
+		var b Bookmark
+		if err := json.NewDecoder(r.Body).Decode(&amp;b); err != nil || b.Title == &quot;&quot; || b.URL == &quot;&quot; {
+			writeJSON(w, http.StatusBadRequest, map[string]string{&quot;error&quot;: &quot;title and url are required&quot;})
+			return
+		}
+		err := pool.QueryRow(r.Context(),
+			&quot;INSERT INTO bookmarks (title, url) VALUES ($1, $2) RETURNING id&quot;,
+			b.Title, b.URL).Scan(&amp;b.ID)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{&quot;error&quot;: &quot;insert failed&quot;})
+			return
+		}
+		writeJSON(w, http.StatusCreated, b)
+	})
+
+	log.Printf(&quot;listening on :%s&quot;, port)
+	log.Fatal(http.ListenAndServe(&quot;:&quot;+port, mux))
+}</code></pre>
+<p>The module file records the dependencies the build needs:</p>
+
+<pre><code class="language-">module bookmarks
+
+go 1.27.3
+
+require github.com/jackc/pgx/v5 v5.14.0
+
+require (
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
+	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
+)</code></pre>
+
+<h2>2. Write a multi-stage Dockerfile</h2>
+<p>Save this as <code>Dockerfile</code>. The first stage starts from a Go image, downloads the modules, and compiles one static binary. The second stage starts from Alpine, adds CA certificates and an unprivileged user, and copies in only the binary.</p>
+
+<pre><code class="language-dockerfile"># syntax=docker/dockerfile:1
+
+# Stage 1: compile a static binary with the Go toolchain.
+FROM golang:1.27-alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags=&quot;-s -w&quot; -o /out/bookmarks .
+
+# Stage 2: copy only the binary into a small runtime image.
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates &amp;&amp; adduser -D -u 10001 app
+USER app
+COPY --from=builder /out/bookmarks /usr/local/bin/bookmarks
+EXPOSE 8080
+ENTRYPOINT [&quot;bookmarks&quot;]</code></pre>
+<p>A few lines do most of the work:</p>
+<ul>
+  <li><strong>Copy <code>go.mod</code> and <code>go.sum</code> before the source.</strong> Docker reuses the cached <code>go mod download</code> layer until those two files change, so editing <code>main.go</code> does not download modules again.</li>
+  <li><strong><code>CGO_ENABLED=0</code></strong> builds a static binary that does not need the builder's C library, so it runs on a minimal runtime image.</li>
+  <li><strong><code>-trimpath</code></strong> removes local file paths from the binary, and <strong><code>-ldflags="-s -w"</code></strong> drops the symbol table and DWARF debug information.</li>
+  <li><strong><code>USER app</code></strong> runs the program as UID 10001 instead of root.</li>
+  <li><strong><code>ENTRYPOINT ["bookmarks"]</code></strong> starts the binary directly as process 1.</li>
+</ul>
+<p>Keep files out of the build context with a <code>.dockerignore</code>. Local environment files, git history, and Docker files do not belong in the image:</p>
+
+<pre><code class="language-">.git
+.env
+bookmarks
+Dockerfile*
+compose.yaml
+*.md</code></pre>
+
+<h2>3. Build the image and compare sizes</h2>
+<p>Build the image from the project directory:</p>
+
+<pre><code>$ docker build -t bookmarks:alpine .
+#0 building with &quot;default&quot; instance using docker driver
+...
+#15 [builder 6/6] RUN CGO_ENABLED=0 go build -trimpath -ldflags=&quot;-s -w&quot; -o /out/bookmarks .
+#15 DONE 7.6s
+#16 [stage-1 2/3] RUN apk add --no-cache ca-certificates &amp;&amp; adduser -D -u 10001 app
+#16 CACHED
+#17 [stage-1 3/3] COPY --from=builder /out/bookmarks /usr/local/bin/bookmarks
+#17 CACHED
+#18 exporting to image
+#18 writing image sha256:70118e8cfc6d1537ba10d0ddb5f5fbd97ba6081306c480e83bf86d5e6df229a0 done
+#18 naming to docker.io/library/bookmarks:alpine done</code></pre>
+<p>For comparison, the same app was also built two other ways: a single-stage <code>Dockerfile</code> based on <code>golang:1.27-alpine</code>, which keeps the toolchain and the source in the final image, and a multi-stage build whose runtime stage is <code>gcr.io/distroless/static-debian12:nonroot</code>.</p>
+
+<pre><code class="language-dockerfile"># syntax=docker/dockerfile:1
+
+# One stage: the Go toolchain and the source stay in the final image.
+FROM golang:1.27-alpine
+WORKDIR /src
+COPY . .
+RUN go build -o /usr/local/bin/bookmarks .
+EXPOSE 8080
+ENTRYPOINT [&quot;bookmarks&quot;]</code></pre>
+<pre><code class="language-dockerfile"># syntax=docker/dockerfile:1
+
+FROM golang:1.27-alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags=&quot;-s -w&quot; -o /out/bookmarks .
+
+# Distroless static already has CA certificates and a non-root user.
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /out/bookmarks /usr/local/bin/bookmarks
+EXPOSE 8080
+ENTRYPOINT [&quot;bookmarks&quot;]</code></pre>
+<p>The sizes reported by <code>docker images</code>:</p>
+
+<pre><code>$ docker images
+REPOSITORY:TAG                              IMAGE ID       SIZE
+bookmarks:single                            991d5d7499f1   444MB
+bookmarks:distroless                        11a5be84f26d   12.9MB
+bookmarks:alpine                            70118e8cfc6d   19.5MB</code></pre>
+
+<h2>Single-stage vs multi-stage images</h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Build</th>
+      <th>Final base image</th>
+      <th>What the final image contains</th>
+      <th>User</th>
+      <th>Image size</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Single-stage</td>
+      <td><code>golang:1.27-alpine</code></td>
+      <td>Go toolchain, module cache, source, and binary</td>
+      <td>root</td>
+      <td>444MB</td>
+    </tr>
+    <tr>
+      <td>Multi-stage</td>
+      <td><code>alpine:3.22</code></td>
+      <td>Binary, CA certificates, and a shell</td>
+      <td><code>app</code> (UID 10001)</td>
+      <td>19.5MB</td>
+    </tr>
+    <tr>
+      <td>Multi-stage</td>
+      <td><code>gcr.io/distroless/static-debian12:nonroot</code></td>
+      <td>Binary, CA certificates, and time zone data; no shell</td>
+      <td>UID 65532</td>
+      <td>12.9MB</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The Alpine image keeps a shell, so <code>docker compose exec api id</code> can show which user the process runs as. The distroless image has no shell, and its <code>nonroot</code> tag already runs as UID 65532.</p>
+
+<h2>4. Run the app with Postgres in Docker Compose</h2>
+<p>Save <code>compose.yaml</code>. The database password and the connection string come from a local <code>.env</code> file, so the Compose file names the variables <code>POSTGRES_PASSWORD</code> and <code>DATABASE_URL</code> without holding their values. The <code>api</code> service reaches Postgres at the host name <code>db</code>, and it waits until the database health check passes. Port 8080 on this machine was already taken, so the host port is 18080.</p>
+
+<pre><code class="language-yaml">services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: bookmarks
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: bookmarks
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [&quot;CMD-SHELL&quot;, &quot;pg_isready -U bookmarks -d bookmarks&quot;]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: &quot;8080&quot;
+    ports:
+      - &quot;18080:8080&quot;
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:</code></pre>
+<pre><code>$ docker compose up --build -d
+...
+ Container golang-docker-demo-db-1  Starting
+ Container golang-docker-demo-db-1  Started
+ Container golang-docker-demo-db-1  Waiting
+ Container golang-docker-demo-db-1  Healthy
+ Container golang-docker-demo-api-1  Starting
+ Container golang-docker-demo-api-1  Started
+
+$ docker compose ps
+NAME                       IMAGE                    COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+golang-docker-demo-api-1   golang-docker-demo-api   &quot;bookmarks&quot;              api       7 seconds ago   Up 3 seconds             0.0.0.0:18080-&gt;8080/tcp, :::18080-&gt;8080/tcp
+golang-docker-demo-db-1    postgres:16              &quot;docker-entrypoint.s…&quot;   db        7 seconds ago   Up 6 seconds (healthy)   5432/tcp</code></pre>
+<p>Call the API from the host:</p>
+
+<pre><code>$ curl -sS http://localhost:18080/healthz
+{&quot;status&quot;:&quot;ok&quot;}
+
+$ curl -sS -X POST http://localhost:18080/bookmarks -H &#x27;Content-Type: application/json&#x27; -d &#x27;{&quot;title&quot;:&quot;Go docs&quot;,&quot;url&quot;:&quot;https://go.dev/doc/&quot;}&#x27;
+{&quot;id&quot;:1,&quot;title&quot;:&quot;Go docs&quot;,&quot;url&quot;:&quot;https://go.dev/doc/&quot;}
+
+$ curl -sS -X POST http://localhost:18080/bookmarks -H &#x27;Content-Type: application/json&#x27; -d &#x27;{&quot;title&quot;:&quot;Docker build docs&quot;,&quot;url&quot;:&quot;https://docs.docker.com/build/&quot;}&#x27;
+{&quot;id&quot;:2,&quot;title&quot;:&quot;Docker build docs&quot;,&quot;url&quot;:&quot;https://docs.docker.com/build/&quot;}
+
+$ curl -sS http://localhost:18080/bookmarks
+[{&quot;id&quot;:1,&quot;title&quot;:&quot;Go docs&quot;,&quot;url&quot;:&quot;https://go.dev/doc/&quot;},{&quot;id&quot;:2,&quot;title&quot;:&quot;Docker build docs&quot;,&quot;url&quot;:&quot;https://docs.docker.com/build/&quot;}]
+
+$ curl -sS -X POST http://localhost:18080/bookmarks -H &#x27;Content-Type: application/json&#x27; -d &#x27;{&quot;title&quot;:&quot;&quot;}&#x27;
+{&quot;error&quot;:&quot;title and url are required&quot;}</code></pre>
+<p>Check the user inside the running container, then stop everything and remove the database volume:</p>
+
+<pre><code>$ docker compose exec api id
+uid=10001(app) gid=10001(app) groups=10001(app)
+
+$ docker compose logs api --no-log-prefix
+2026/12/29 05:42:55 listening on :8080
+
+$ docker compose down -v</code></pre>
+
+<h2>How the pieces fit together</h2>
+<p>The Dockerfile and the Compose file have separate jobs. The Dockerfile describes one image: how the binary is compiled, which files end up in the runtime image, and which user starts the process. The Compose file describes how containers run together on your machine: which image each service uses, which environment variables it receives, which ports are published, and when one service may start after another.</p>
+<p>That split is why the app reads <code>DATABASE_URL</code> from the environment instead of hard-coding a host. Inside Compose the host is the service name <code>db</code>. Outside Docker, the same binary can point at a Postgres instance on <code>localhost</code>. Nothing in the image needs to change between the two, because the connection string arrives when the container starts.</p>
+<p>The health check on the <code>db</code> service matters for the same reason. Postgres accepts connections only after it has finished initializing, and <code>depends_on</code> without a condition only waits for the container to start. With <code>condition: service_healthy</code>, Compose waits for <code>pg_isready</code> to succeed before it starts <code>api</code>, so the first <code>CREATE TABLE IF NOT EXISTS</code> in <code>main.go</code> runs against a database that is ready.</p>
+<p>The <code>/healthz</code> route plays a similar role for the app itself. It pings the pool and returns <code>{"status":"ok"}</code> only when Postgres answers, or <code>503</code> with <code>{"status":"db unavailable"}</code> when it does not. A container platform or a deploy tool can call that route to decide whether the app is ready to receive traffic.</p>
+
+<h2>Practical notes</h2>
+<ul>
+  <li><strong>If the app exits at startup, read its logs.</strong> Run without <code>DATABASE_URL</code> and the binary stops with <code>DATABASE_URL is not set</code>. Use <code>docker compose logs api</code> to see it.</li>
+  <li><strong>Keep secrets out of the image.</strong> Pass them as environment variables when the container starts. Listing <code>.env</code> in <code>.dockerignore</code> keeps the local file out of the build context.</li>
+  <li><strong>Pin base image tags.</strong> Tags such as <code>golang:1.27-alpine</code> and <code>alpine:3.22</code> make the build repeatable. For stricter pinning, add the image digest.</li>
+  <li><strong>Postgres data lives in a volume.</strong> <code>docker compose down</code> keeps <code>db-data</code>; <code>docker compose down -v</code> deletes it.</li>
+</ul>
+
+<h2>FAQ</h2>
+
+<h3>Why use a multi-stage Dockerfile for a Go app?</h3>
+<p>The builder stage needs the Go toolchain and the module cache to compile the program, but the running container does not. A multi-stage build compiles in a golang image and copies only the finished binary into a small runtime image, so the toolchain and source code are left behind.</p>
+
+<h3>Should I use Alpine, distroless, or scratch as the runtime image?</h3>
+<p>All three work for a static Go binary. Alpine adds a shell and a package manager, which helps when you need to debug inside the container. Distroless static includes CA certificates, time zone data, and a non-root user, with no shell. Scratch is empty, so you must copy in CA certificates and user entries yourself if the app needs them.</p>
+
+<h3>Why set CGO_ENABLED=0 when building a Go binary for Docker?</h3>
+<p>With CGO_ENABLED=0 the Go compiler produces a static binary that does not depend on the C library of the builder image. That binary can run on Alpine, distroless, or scratch without extra shared libraries.</p>
+
+<h3>How does the app in Docker Compose reach Postgres?</h3>
+<p>Compose puts both services on one network, and each service name becomes a host name. The api service connects with a DATABASE_URL whose host is db, the name of the Postgres service. A depends_on condition of service_healthy makes the api wait until pg_isready succeeds.</p>
+
+
+<section class="sample-cta">
+<h2>Where to go next</h2>
+<p>The image is built and runs locally. The next step is putting it on a server: see <a href="/guides/deploy-go-app-vps-kamal.html">deploying a Go app to a VPS with Docker and Kamal</a>. Browse <a href="/guides/">all Go guides</a>.</p>
+<p>Taking an app live, including the two-stage Dockerfile a Bogie-generated app ships with, is covered in Chapter 16, Go Live, of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>

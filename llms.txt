@@ -22,6 +22,7 @@ Every generated app follows six rules: ctx first on anything doing I/O; interfac
 - [Golang HTTP Server: Build a JSON API With net/http](https://bogie-go.com/guides/golang-http-server.html): build a zero-dependency Go HTTP server with net/http: Go 1.22+ ServeMux method/path routing, JSON handlers with validation, consistent JSON errors, logging middleware, http.Server timeouts, and a comparison table showing where a single-file server hits the wall.
 - [Golang SMTP & River: Send Email in the Background](https://bogie-go.com/guides/golang-smtp-background-email.html): send email from Go with net/smtp and Mailpit using River background jobs queued inside the same Postgres transaction via InsertTx, including mail.ParseAddress for display names and at-least-once delivery caveats.
 - [Postgres Soft Delete With sqlc: archived_at & Indexes](https://bogie-go.com/guides/postgres-soft-delete-sqlc.html): soft deletes in Postgres and Go with sqlc using nullable archived_at timestamptz, narrow COALESCE(archived_at, now()) archive queries, partial unique indexes (WHERE archived_at IS NULL), and pgtype.Timestamptz to *time.Time mapping.
+- [Golang Docker: Multi-Stage Dockerfile With Compose](https://bogie-go.com/guides/golang-docker.html): dockerize a Go API with a multi-stage Dockerfile: compile a static binary with CGO_ENABLED=0 in a golang builder stage, copy it into a small Alpine or distroless runtime as a non-root user, add a .dockerignore, and run the app with Postgres 16 using docker compose, with real image sizes and outputs.
 
 ## Compare
 
