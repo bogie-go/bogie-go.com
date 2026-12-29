@@ -55,7 +55,7 @@
 <p>If your DNS provider can also proxy traffic (Cloudflare's orange cloud, for example), turn that off for these two records, at least for the first deploy. Kamal's proxy gets an HTTPS certificate from Let's Encrypt, and Let's Encrypt checks that your server answers for the name. A proxy in the way answers instead, and the check fails.</p>
 
 <h2>The Dockerfile</h2>
-<p>A Dockerfile builds your app into an image: a sealed package with the compiled program and everything it needs to run. This one has two stages. The first compiles the program into a single file. The second copies only that file, and the app's <code>config</code> directory, into a small Alpine Linux image, with no Go toolchain and no source code.</p>
+<p>A Dockerfile builds your app into an image: a sealed package with the compiled program and everything it needs to run. This one has two stages. The first compiles the program into a single file. The second copies only that file, and the app's <code>config</code> directory, into a small Alpine Linux image, with no Go toolchain and no source code. For a step-by-step walkthrough of writing a multi-stage Go Dockerfile and running it locally with Compose, see <a href="/guides/golang-docker.html">Golang Docker</a>.</p>
 <pre><code class="language-dockerfile"># ONE IMAGE, several roles. `myapi` serves, `myapi worker` works the
 # queue and `myapi migrate` moves the schema, so a web container and a
 # job container are the same artifact started with different arguments,
