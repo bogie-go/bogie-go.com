@@ -87,6 +87,7 @@ GUIDES = [
     ("golang-smtp-background-email", "Golang SMTP & River: Send Email in the Background"),
     ("postgres-soft-delete-sqlc", "Postgres Soft Delete With sqlc: archived_at & Indexes"),
     ("golang-docker", "Golang Docker: Multi-Stage Dockerfile With Compose"),
+    ("postgres-many-to-many-sqlc", "Postgres Many-to-Many in Go with sqlc: Filters and Counts"),
 ]
 
 # The compare/ section: standalone comparison pages, one page each, listed on
