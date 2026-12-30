@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang Validation: A Validate Method With Table-Driven Tests</title>
+<meta name="description" content="Learn Golang validation in plain Go: a Validate method on a signup struct, one sentinel error, table-driven tests written first, and struct tags compared.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/golang-validation.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Golang Validation: A Validate Method With Table-Driven Tests">
+<meta property="og:description" content="Learn Golang validation in plain Go: a Validate method on a signup struct, one sentinel error, table-driven tests written first, and struct tags compared.">
+<meta property="og:url" content="https://bogie-go.com/guides/golang-validation.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golang Validation: A Validate Method With Table-Driven Tests">
+<meta name="twitter:description" content="Learn Golang validation in plain Go: a Validate method on a signup struct, one sentinel error, table-driven tests written first, and struct tags compared.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Golang Validation: validate a signup struct with a Validate method and tests first", "name": "Golang Validation: A Validate Method With Table-Driven Tests", "description": "Learn Golang validation in plain Go: a Validate method on a signup struct, one sentinel error, table-driven tests written first, and struct tags compared.", "url": "https://bogie-go.com/guides/golang-validation.html", "datePublished": "2026-12-30", "dateModified": "2026-12-30", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "golang validation, go validation, golang struct validation, golang validate struct, golang validator, golang table driven tests", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/golang-validation.html", "proficiencyLevel": "Beginner"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I validate a struct in Go without a library?", "acceptedAnswer": {"@type": "Answer", "text": "Add a Validate method to the struct that checks each rule in order and returns an error for the first rule that fails, or nil when every rule passes. The standard library is enough: strings, unicode/utf8, net/mail, fmt, and errors cover common checks such as required fields, length limits, and email addresses."}}, {"@type": "Question", "name": "What does wrapping a sentinel error do in validation?", "acceptedAnswer": {"@type": "Answer", "text": "Declaring var ErrInvalid = errors.New(\"invalid\") and returning fmt.Errorf(\"%w: email is required\", ErrInvalid) gives every rule failure the same sentinel. errors.Is(err, ErrInvalid) is then true for any rule, so an HTTP handler can map every validation failure to one 422 response without knowing which rule failed."}}, {"@type": "Question", "name": "Should validation return the first error or all errors?", "acceptedAnswer": {"@type": "Answer", "text": "Both are reasonable. Returning the first error keeps the method and its tests small, and the user fixes one problem at a time. Collecting every error lets a form show all problems at once, which go-playground/validator does by returning a list of field errors. Pick the behavior your users need."}}, {"@type": "Question", "name": "How do I test validation with table-driven tests in Go?", "acceptedAnswer": {"@type": "Answer", "text": "Write a helper such as validSignup that returns a struct passing every rule. For each table row, copy that value, apply a mutate function that breaks one field, call Validate, and compare the error message with the row's wantMsg. Run each row as a subtest with t.Run so a failure names the case."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Golang Validation: A Validate Method With Table-Driven Tests", "item": "https://bogie-go.com/guides/golang-validation.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Golang Validation: validate a signup struct with a Validate method and tests first</h1>
+
+<p>Golang validation can live in plain Go. Give your struct a <code>Validate() error</code> method that checks its rules in order and returns the first failure, and wrap one sentinel error so every failure matches <code>errors.Is(err, ErrInvalid)</code>. Write table-driven tests first, and start each case from a struct that is valid by default.</p>
+<p>The example is a signup form with an email, a username, a password, an age, an optional display name, and a terms checkbox. Every command and output below comes from a real run with Go 1.27.3. The comparison at the end uses <code>github.com/go-playground/validator/v10 v10.30.6</code>. No database is needed.</p>
+
+<h2>1. Start the module and describe the signup</h2>
+<p>Create a small module and a <code>Signup</code> struct. The rules are ordinary ones: the email is required and must be an address, the username is 3 to 20 characters, the password is at least 8 characters, the age is at least 13, and the terms must be accepted. The display name is optional.</p>
+<pre><code class="language-">$ mkdir signup &amp;&amp; cd signup
+$ go mod init example.com/signup
+go: creating new go.mod: module example.com/signup</code></pre>
+<p>Save this as <code>signup.go</code>. <code>Validate</code> returns <code>nil</code> for now, which is the point of writing the tests first: they should fail until the rules exist. The sentinel <code>ErrInvalid</code> is declared up front so the tests can refer to it.</p>
+<pre><code class="language-go">package signup
+
+import &quot;errors&quot;
+
+// Signup is the data a new account sends when it registers.
+type Signup struct {
+	Email         string
+	Username      string
+	Password      string
+	Age           int
+	DisplayName   string // optional
+	TermsAccepted bool
+}
+
+// ErrInvalid is wrapped by every validation error.
+var ErrInvalid = errors.New(&quot;invalid&quot;)
+
+// Validate checks the signup and returns the first problem it finds.
+func (s Signup) Validate() error {
+	return nil
+}</code></pre>
+
+<h2>2. Write the table-driven tests first</h2>
+<p>The tests start from a valid signup. <code>validSignup()</code> is a small test factory: it returns a struct that passes every rule, and each case changes only the field it cares about. That keeps each row short, and it means a new required field is fixed in one place.</p>
+<p>Each row has a name, a <code>mutate</code> function that edits the signup, and the message the case expects. An empty <code>wantMsg</code> means the signup should be valid. Save this as <code>signup_test.go</code>:</p>
+<pre><code class="language-go">package signup
+
+import (
+	&quot;errors&quot;
+	&quot;strings&quot;
+	&quot;testing&quot;
+)
+
+// validSignup returns a signup that passes every rule.
+// Each test case starts from this value and breaks one field.
+func validSignup() Signup {
+	return Signup{
+		Email:         &quot;ada@example.com&quot;,
+		Username:      &quot;ada_lovelace&quot;,
+		Password:      &quot;correct horse battery&quot;,
+		Age:           36,
+		TermsAccepted: true,
+	}
+}
+
+func TestSignupValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(*Signup)
+		wantMsg string // empty means the signup should be valid
+	}{
+		{&quot;valid signup&quot;, func(s *Signup) {}, &quot;&quot;},
+		{&quot;empty display name is allowed&quot;, func(s *Signup) { s.DisplayName = &quot;&quot; }, &quot;&quot;},
+		{&quot;display name set&quot;, func(s *Signup) { s.DisplayName = &quot;Ada&quot; }, &quot;&quot;},
+		{&quot;age exactly 13&quot;, func(s *Signup) { s.Age = 13 }, &quot;&quot;},
+		{&quot;missing email&quot;, func(s *Signup) { s.Email = &quot;&quot; }, &quot;invalid: email is required&quot;},
+		{&quot;email without @&quot;, func(s *Signup) { s.Email = &quot;ada.example.com&quot; }, &quot;invalid: email must be a valid address&quot;},
+		{&quot;short username&quot;, func(s *Signup) { s.Username = &quot;ad&quot; }, &quot;invalid: username must be 3 to 20 characters&quot;},
+		{&quot;short password&quot;, func(s *Signup) { s.Password = &quot;short&quot; }, &quot;invalid: password must be at least 8 characters&quot;},
+		{&quot;age under 13&quot;, func(s *Signup) { s.Age = 12 }, &quot;invalid: age must be at least 13&quot;},
+		{&quot;terms not accepted&quot;, func(s *Signup) { s.TermsAccepted = false }, &quot;invalid: terms must be accepted&quot;},
+		{&quot;display name too long&quot;, func(s *Signup) { s.DisplayName = strings.Repeat(&quot;a&quot;, 31) }, &quot;invalid: display name must be at most 30 characters&quot;},
+		{&quot;first problem wins&quot;, func(s *Signup) { s.Email = &quot;&quot;; s.Password = &quot;short&quot; }, &quot;invalid: email is required&quot;},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := validSignup()
+			tt.mutate(&amp;s)
+
+			err := s.Validate()
+
+			if tt.wantMsg == &quot;&quot; {
+				if err != nil {
+					t.Fatalf(&quot;Validate() = %v, want nil&quot;, err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf(&quot;Validate() = nil, want %q&quot;, tt.wantMsg)
+			}
+			if !errors.Is(err, ErrInvalid) {
+				t.Errorf(&quot;errors.Is(%v, ErrInvalid) = false, want true&quot;, err)
+			}
+			if err.Error() != tt.wantMsg {
+				t.Errorf(&quot;Validate() = %q, want %q&quot;, err.Error(), tt.wantMsg)
+			}
+		})
+	}
+}</code></pre>
+<p>Four rows pin down the cases that are easy to get wrong. <code>valid signup</code> checks the factory itself. <code>empty display name is allowed</code> checks that an optional field may be left blank, and <code>display name set</code> checks that a normal value passes too. <code>age exactly 13</code> sits on the boundary of the age rule. <code>first problem wins</code> breaks two fields and expects only the email message, because the method stops at the first failure.</p>
+<p>For each failing case, the test checks two things: that <code>errors.Is(err, ErrInvalid)</code> is true, and that the message is exactly the one in the row. Run the tests:</p>
+<pre><code class="language-">$ go test -v ./...
+=== RUN   TestSignupValidate
+=== RUN   TestSignupValidate/valid_signup
+=== RUN   TestSignupValidate/empty_display_name_is_allowed
+=== RUN   TestSignupValidate/display_name_set
+=== RUN   TestSignupValidate/age_exactly_13
+=== RUN   TestSignupValidate/missing_email
+    signup_test.go:55: Validate() = nil, want &quot;invalid: email is required&quot;
+=== RUN   TestSignupValidate/email_without_@
+    signup_test.go:55: Validate() = nil, want &quot;invalid: email must be a valid address&quot;
+=== RUN   TestSignupValidate/short_username
+    signup_test.go:55: Validate() = nil, want &quot;invalid: username must be 3 to 20 characters&quot;
+=== RUN   TestSignupValidate/short_password
+    signup_test.go:55: Validate() = nil, want &quot;invalid: password must be at least 8 characters&quot;
+=== RUN   TestSignupValidate/age_under_13
+    signup_test.go:55: Validate() = nil, want &quot;invalid: age must be at least 13&quot;
+=== RUN   TestSignupValidate/terms_not_accepted
+    signup_test.go:55: Validate() = nil, want &quot;invalid: terms must be accepted&quot;
+=== RUN   TestSignupValidate/display_name_too_long
+    signup_test.go:55: Validate() = nil, want &quot;invalid: display name must be at most 30 characters&quot;
+=== RUN   TestSignupValidate/first_problem_wins
+    signup_test.go:55: Validate() = nil, want &quot;invalid: email is required&quot;
+--- FAIL: TestSignupValidate (0.00s)
+    --- PASS: TestSignupValidate/valid_signup (0.00s)
+    --- PASS: TestSignupValidate/empty_display_name_is_allowed (0.00s)
+    --- PASS: TestSignupValidate/display_name_set (0.00s)
+    --- PASS: TestSignupValidate/age_exactly_13 (0.00s)
+    --- FAIL: TestSignupValidate/missing_email (0.00s)
+    --- FAIL: TestSignupValidate/email_without_@ (0.00s)
+    --- FAIL: TestSignupValidate/short_username (0.00s)
+    --- FAIL: TestSignupValidate/short_password (0.00s)
+    --- FAIL: TestSignupValidate/age_under_13 (0.00s)
+    --- FAIL: TestSignupValidate/terms_not_accepted (0.00s)
+    --- FAIL: TestSignupValidate/display_name_too_long (0.00s)
+    --- FAIL: TestSignupValidate/first_problem_wins (0.00s)
+FAIL
+FAIL	example.com/signup	0.002s
+FAIL</code></pre>
+<p>The valid cases pass, because the stub accepts everything. Every case that should be rejected fails with <code>Validate() = nil</code>. That is the failing run the rules have to fix.</p>
+
+<h2>3. Write Validate and return the first error</h2>
+<p>Now fill in <code>Validate</code>. It uses a value receiver, checks the rules from top to bottom, and returns as soon as one fails. Replace <code>signup.go</code> with this:</p>
+<pre><code class="language-go">package signup
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;net/mail&quot;
+	&quot;strings&quot;
+	&quot;unicode/utf8&quot;
+)
+
+// Signup is the data a new account sends when it registers.
+type Signup struct {
+	Email         string
+	Username      string
+	Password      string
+	Age           int
+	DisplayName   string // optional
+	TermsAccepted bool
+}
+
+// ErrInvalid is wrapped by every validation error.
+var ErrInvalid = errors.New(&quot;invalid&quot;)
+
+// Validate checks the signup and returns the first problem it finds.
+// Every error it returns wraps ErrInvalid.
+func (s Signup) Validate() error {
+	email := strings.TrimSpace(s.Email)
+	if email == &quot;&quot; {
+		return fmt.Errorf(&quot;%w: email is required&quot;, ErrInvalid)
+	}
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
+		return fmt.Errorf(&quot;%w: email must be a valid address&quot;, ErrInvalid)
+	}
+
+	if n := utf8.RuneCountInString(s.Username); n &lt; 3 || n &gt; 20 {
+		return fmt.Errorf(&quot;%w: username must be 3 to 20 characters&quot;, ErrInvalid)
+	}
+
+	if utf8.RuneCountInString(s.Password) &lt; 8 {
+		return fmt.Errorf(&quot;%w: password must be at least 8 characters&quot;, ErrInvalid)
+	}
+
+	if s.Age &lt; 13 {
+		return fmt.Errorf(&quot;%w: age must be at least 13&quot;, ErrInvalid)
+	}
+
+	if !s.TermsAccepted {
+		return fmt.Errorf(&quot;%w: terms must be accepted&quot;, ErrInvalid)
+	}
+
+	// DisplayName is optional: empty is fine, but a long one is not.
+	if utf8.RuneCountInString(s.DisplayName) &gt; 30 {
+		return fmt.Errorf(&quot;%w: display name must be at most 30 characters&quot;, ErrInvalid)
+	}
+
+	return nil
+}</code></pre>
+<p>Each rule returns <code>fmt.Errorf("%w: ...", ErrInvalid)</code>. The <code>%w</code> verb wraps the sentinel, so the message reads <code>invalid: email is required</code>, and <code>errors.Is(err, ErrInvalid)</code> finds <code>ErrInvalid</code> inside it. One problem gets one message, and the caller does not have to read a list or a map of field errors.</p>
+<p>A few details are worth noticing:</p>
+<ul>
+  <li><strong>The email is trimmed before it is checked.</strong> An email of only spaces counts as missing. <code>mail.ParseAddress</code> accepts a bare address, and comparing <code>addr.Address</code> with the input rejects forms such as <code>Ada &lt;ada@example.com&gt;</code>.</li>
+  <li><strong>Lengths count characters, not bytes.</strong> <code>utf8.RuneCountInString</code> counts runes, so a username with non-ASCII letters is measured the way a person would count it.</li>
+  <li><strong>The optional field is checked only when it has a value.</strong> An empty display name skips straight to <code>return nil</code>. A display name longer than 30 characters fails.</li>
+  <li><strong>The password is only checked for length.</strong> This guide does not store or hash passwords.</li>
+</ul>
+<p>Run the tests again:</p>
+<pre><code class="language-">$ go test -v ./...
+=== RUN   TestSignupValidate
+=== RUN   TestSignupValidate/valid_signup
+=== RUN   TestSignupValidate/empty_display_name_is_allowed
+=== RUN   TestSignupValidate/display_name_set
+=== RUN   TestSignupValidate/age_exactly_13
+=== RUN   TestSignupValidate/missing_email
+=== RUN   TestSignupValidate/email_without_@
+=== RUN   TestSignupValidate/short_username
+=== RUN   TestSignupValidate/short_password
+=== RUN   TestSignupValidate/age_under_13
+=== RUN   TestSignupValidate/terms_not_accepted
+=== RUN   TestSignupValidate/display_name_too_long
+=== RUN   TestSignupValidate/first_problem_wins
+--- PASS: TestSignupValidate (0.00s)
+    --- PASS: TestSignupValidate/valid_signup (0.00s)
+    --- PASS: TestSignupValidate/empty_display_name_is_allowed (0.00s)
+    --- PASS: TestSignupValidate/display_name_set (0.00s)
+    --- PASS: TestSignupValidate/age_exactly_13 (0.00s)
+    --- PASS: TestSignupValidate/missing_email (0.00s)
+    --- PASS: TestSignupValidate/email_without_@ (0.00s)
+    --- PASS: TestSignupValidate/short_username (0.00s)
+    --- PASS: TestSignupValidate/short_password (0.00s)
+    --- PASS: TestSignupValidate/age_under_13 (0.00s)
+    --- PASS: TestSignupValidate/terms_not_accepted (0.00s)
+    --- PASS: TestSignupValidate/display_name_too_long (0.00s)
+    --- PASS: TestSignupValidate/first_problem_wins (0.00s)
+PASS
+ok  	example.com/signup	0.003s</code></pre>
+<p>Every subtest passes, including the optional field, the boundary age, and the case where the first problem wins.</p>
+
+<h2>4. Map any rule failure to one response</h2>
+<p>Because every rule wraps the same sentinel, an HTTP handler can decide what to do without knowing which rule failed. After decoding the request body into a <code>Signup</code>, the check is three lines:</p>
+<pre><code class="language-go">if err := s.Validate(); errors.Is(err, ErrInvalid) {
+	writeError(w, http.StatusUnprocessableEntity, err.Error())
+	return
+}</code></pre>
+<p>Any validation error becomes <code>422 Unprocessable Entity</code> with the rule's message, and adding a new rule later does not change the handler. Decoding the JSON body, telling malformed JSON apart with a <code>400</code>, and writing consistent JSON errors are covered in <a href="/guides/golang-http-server.html">building a JSON API with net/http</a>, so this guide does not repeat them.</p>
+
+<h2>5. Validate on every write</h2>
+<p>Call <code>Validate</code> on every path that writes a signup: creating one, updating one, and loading seed data in development. A rule that runs only in the create handler is skipped by the update handler, and bad data gets in through the gap. Keep the call next to the write, in the code that saves the struct, rather than only in one handler.</p>
+<p>Validation guards new writes. It does not fix rows that were stored before the rule existed. If you tighten a rule, such as raising the minimum password length, older rows can still hold values that the new rule would reject. Check those rows separately if they matter.</p>
+
+<h2>Hand-written Validate vs go-playground/validator</h2>
+<p>A widely used library for this job is <code>go-playground/validator</code>, which reads rules from struct tags. The same signup looks like this with tags. It is a separate module, created with <code>go mod init example.com/signup/validatorcmp</code> and <code>go get github.com/go-playground/validator/v10@latest</code>:</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+
+	&quot;github.com/go-playground/validator/v10&quot;
+)
+
+type Signup struct {
+	Email         string `validate:&quot;required,email&quot;`
+	Username      string `validate:&quot;required,min=3,max=20&quot;`
+	Password      string `validate:&quot;required,min=8&quot;`
+	Age           int    `validate:&quot;gte=13&quot;`
+	DisplayName   string `validate:&quot;omitempty,max=30&quot;`
+	TermsAccepted bool   `validate:&quot;eq=true&quot;`
+}
+
+func main() {
+	validate := validator.New(validator.WithRequiredStructEnabled())
+
+	s := Signup{
+		Email:         &quot;ada.example.com&quot;,
+		Username:      &quot;ad&quot;,
+		Password:      &quot;correct horse battery&quot;,
+		Age:           36,
+		TermsAccepted: true,
+	}
+
+	err := validate.Struct(s)
+	var verrs validator.ValidationErrors
+	if errors.As(err, &amp;verrs) {
+		for _, fe := range verrs {
+			fmt.Printf(&quot;%s failed the %q rule\n&quot;, fe.Field(), fe.Tag())
+		}
+	}
+}</code></pre>
+<pre><code class="language-">$ go run .
+Email failed the &quot;email&quot; rule
+Username failed the &quot;min&quot; rule</code></pre>
+<p>The library reports both problems, and it names the field and the tag that failed. Turning those into messages for people is a separate step, often with a translator package.</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Hand-written <code>Validate()</code></th>
+      <th><code>go-playground/validator</code> struct tags</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Where rules live</td>
+      <td>In Go code inside the method</td>
+      <td>In <code>validate</code> tags on the struct fields</td>
+    </tr>
+    <tr>
+      <td>Custom rules</td>
+      <td>Any Go code, such as <code>mail.ParseAddress</code></td>
+      <td>Built-in tags, plus functions registered with <code>RegisterValidation</code></td>
+    </tr>
+    <tr>
+      <td>Error messages</td>
+      <td>Written by you, one per rule</td>
+      <td>Field and tag names, which you translate into messages</td>
+    </tr>
+    <tr>
+      <td>First error vs all errors</td>
+      <td>Returns the first failure</td>
+      <td>Returns all field errors as <code>validator.ValidationErrors</code></td>
+    </tr>
+    <tr>
+      <td>Dependencies</td>
+      <td>Standard library only</td>
+      <td>One module, <code>github.com/go-playground/validator/v10</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A hand-written method suits a struct with a handful of rules and messages you want to control. Struct tags suit many structs that share common rules, or forms that should report every problem at once. Both approaches can be tested with the same table-driven tests.</p>
+
+<h2>FAQ</h2>
+<h3>How do I validate a struct in Go without a library?</h3>
+<p>Add a Validate method to the struct that checks each rule in order and returns an error for the first rule that fails, or nil when every rule passes. The standard library is enough: strings, unicode/utf8, net/mail, fmt, and errors cover common checks such as required fields, length limits, and email addresses.</p>
+
+<h3>What does wrapping a sentinel error do in validation?</h3>
+<p>Declaring var ErrInvalid = errors.New("invalid") and returning fmt.Errorf("%w: email is required", ErrInvalid) gives every rule failure the same sentinel. errors.Is(err, ErrInvalid) is then true for any rule, so an HTTP handler can map every validation failure to one 422 response without knowing which rule failed.</p>
+
+<h3>Should validation return the first error or all errors?</h3>
+<p>Both are reasonable. Returning the first error keeps the method and its tests small, and the user fixes one problem at a time. Collecting every error lets a form show all problems at once, which go-playground/validator does by returning a list of field errors. Pick the behavior your users need.</p>
+
+<h3>How do I test validation with table-driven tests in Go?</h3>
+<p>Write a helper such as validSignup that returns a struct passing every rule. For each table row, copy that value, apply a mutate function that breaks one field, call Validate, and compare the error message with the row's wantMsg. Run each row as a subtest with t.Run so a failure names the case.</p>
+
+
+<section class="sample-cta">
+<h2>Where to go next</h2>
+<p>The signup is validated. To put the check behind an HTTP endpoint, see <a href="/guides/golang-http-server.html">building a JSON API with net/http</a>, and browse <a href="/guides/">all Go guides</a>.</p>
+<p>Writing a model's validation tests first, with a test factory, is covered in Chapter 4, Make the Catalog Safe, of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? <a href="/go-with-ai/">Read the free Go with AI book first</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
