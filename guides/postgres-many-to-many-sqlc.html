@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postgres Many-to-Many in Go with sqlc: Filters and Counts</title>
+<meta name="description" content="Model articles and tags in Postgres with a join table, query them in Go with sqlc, filter on optional query params, and count tags with a LEFT JOIN.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="canonical" href="https://bogie-go.com/guides/postgres-many-to-many-sqlc.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bogie">
+<meta property="og:title" content="Postgres Many-to-Many in Go with sqlc: Filters and Counts">
+<meta property="og:description" content="Model articles and tags in Postgres with a join table, query them in Go with sqlc, filter on optional query params, and count tags with a LEFT JOIN.">
+<meta property="og:url" content="https://bogie-go.com/guides/postgres-many-to-many-sqlc.html">
+<meta property="og:image" content="https://bogie-go.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Postgres Many-to-Many in Go with sqlc: Filters and Counts">
+<meta name="twitter:description" content="Model articles and tags in Postgres with a join table, query them in Go with sqlc, filter on optional query params, and count tags with a LEFT JOIN.">
+<meta name="twitter:image" content="https://bogie-go.com/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Postgres many-to-many in Go with sqlc: a join table, optional filters and tag counts", "name": "Postgres Many-to-Many in Go with sqlc: Filters and Counts", "description": "Model articles and tags in Postgres with a join table, query them in Go with sqlc, filter on optional query params, and count tags with a LEFT JOIN.", "url": "https://bogie-go.com/guides/postgres-many-to-many-sqlc.html", "datePublished": "2026-12-30", "dateModified": "2026-12-30", "inLanguage": "en", "author": {"@type": "Person", "name": "Roonglit Chareonsupkul"}, "publisher": {"@type": "Organization", "name": "Bogie", "url": "https://bogie-go.com/"}, "image": "https://bogie-go.com/og.png", "keywords": "postgres many to many, many to many postgres, sqlc dynamic query, golang many to many, sqlc many to many", "isPartOf": {"@id": "https://bogie-go.com/#site"}, "about": {"@id": "https://bogie-go.com/#app"}, "mainEntityOfPage": "https://bogie-go.com/guides/postgres-many-to-many-sqlc.html", "proficiencyLevel": "Intermediate"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do you model a many-to-many relationship in Postgres?", "acceptedAnswer": {"@type": "Answer", "text": "Add a third table, a join table, with one row for each pairing. For articles and tags, article_tags holds article_id and tag_id, both foreign keys, and the pair is the primary key, so the same tag can't be attached to an article twice."}}, {"@type": "Question", "name": "How do you write a sqlc dynamic query with an optional filter?", "acceptedAnswer": {"@type": "Answer", "text": "Use sqlc.narg for the optional parameter and test it for NULL: (sqlc.narg(tag)::text IS NULL OR EXISTS (...)). When no tag is given the parameter is NULL and the filter matches every row; when a tag is given, only articles with that tag match. sqlc generates the parameter as pgtype.Text."}}, {"@type": "Question", "name": "Why does a LEFT JOIN count use count(articles.id) instead of count(*)?", "acceptedAnswer": {"@type": "Answer", "text": "count(*) counts rows, so a tag with no articles would count 1, because the LEFT JOIN still produces one row for it with NULLs on the right. count(articles.id) skips NULLs, so that tag counts 0."}}, {"@type": "Question", "name": "Why put the published check in ON instead of WHERE with a LEFT JOIN?", "acceptedAnswer": {"@type": "Answer", "text": "In ON, the check decides which articles join, and every tag stays in the result. A WHERE articles.published runs after the join and drops rows whose article side is NULL or unpublished, so tags with no published articles disappear from the list instead of showing 0."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Bogie", "item": "https://bogie-go.com/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://bogie-go.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Postgres Many-to-Many in Go with sqlc: Filters and Counts", "item": "https://bogie-go.com/guides/postgres-many-to-many-sqlc.html"}]}]}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MPVQ83E1Z9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MPVQ83E1Z9');
+</script>
+</head>
+<body>
+<!-- @header -->
+
+<!-- @guide-start -->
+<article>
+<p class="guide-eyebrow"><a href="/guides/">Articles</a></p>
+<h1>Postgres many-to-many in Go with sqlc: a join table, optional filters and tag counts</h1>
+
+<p><strong>How do you do a many-to-many relationship in Postgres with sqlc?</strong></p>
+<p>To model a many-to-many relationship in Postgres, add a join table such as article_tags, with a composite primary key of both foreign keys. Write the joins as SQL, and let sqlc turn them into typed Go functions. Set an article&#x27;s tags by deleting and reinserting its rows inside one transaction.</p>
+<p>An article can have many tags, and a tag can be on many articles. Neither table can hold that on its own: a <code>tag_id</code> column on <code>articles</code> could name only one tag. This guide builds a small blog data layer, <code>articles</code>, <code>tags</code> and a join table between them, with goose migrations and sqlc queries. Then it sets an article's tags in one transaction, filters published articles by an optional tag, and lists every tag with its article count. If you haven't set up sqlc and goose before, start with <a href="/guides/sqlc-goose-golang.html">sqlc and goose in Go</a>.</p>
+<p>Every command and output below comes from a real run with Go 1.27.3, sqlc v1.31.1, goose v3.30.2, pgx/v5 v5.14.1 and Postgres 16.16 in Docker. Your migration timestamp and ids will differ. goose prints a date and time at the start of each line; those prefixes are left out below.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Piece</th><th>What it does</th><th>In this guide</th></tr></thead>
+<tbody>
+<tr><td>Join table</td><td>One row for each article and tag pairing</td><td><code>article_tags</code>, with <code>PRIMARY KEY (article_id, tag_id)</code> and <code>ON DELETE CASCADE</code> on both foreign keys</td></tr>
+<tr><td>One transaction</td><td>Replaces an article's whole set of tags, or changes nothing</td><td><code>SetArticleTags</code>: lock the article, delete its rows, insert the new ones</td></tr>
+<tr><td>Optional filter</td><td>Lists published articles, narrowed to one tag only when a tag is given</td><td><code>sqlc.narg(tag)::text IS NULL OR EXISTS (...)</code></td></tr>
+<tr><td>Tag counts</td><td>Lists every tag with its number of published articles, including zero</td><td><code>LEFT JOIN</code>, <code>count(articles.id)</code>, <code>GROUP BY</code>, with the published check in <code>ON</code></td></tr>
+<tr><td>Offset paging</td><td>Returns one page, with a ceiling on the page size</td><td><code>LIMIT</code> and <code>OFFSET</code>, and <code>per_page</code> at most 50</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>The join table: <code>article_tags</code></h2>
+<p>Start Postgres, then create the project and the first migration:</p>
+
+<pre><code class="language-sh">docker run -d --name ch13-m2m-pg \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=blog \
+  -p 127.0.0.1:55441:5432 \
+  postgres:16-alpine
+
+mkdir blog &amp;&amp; cd blog
+go mod init blog
+goose -dir db/migrate create create_articles_and_tags sql</code></pre>
+<pre><code>Created new file: db/migrate/20261230030048_create_articles_and_tags.sql</code></pre>
+<p>Replace the file's contents with three tables. <code>articles</code> has a <code>published</code> flag, so drafts can be kept out of public lists and counts:</p>
+<pre><code class="language-sql">-- +goose Up
+CREATE TABLE articles (
+    id        bigserial PRIMARY KEY,
+    title     text      NOT NULL,
+    published boolean   NOT NULL DEFAULT false
+);
+
+CREATE TABLE tags (
+    id   bigserial PRIMARY KEY,
+    name text      NOT NULL UNIQUE
+);
+
+CREATE TABLE article_tags (
+    article_id bigint NOT NULL REFERENCES articles (id) ON DELETE CASCADE,
+    tag_id     bigint NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+    PRIMARY KEY (article_id, tag_id)
+);
+CREATE INDEX article_tags_tag_id_idx ON article_tags (tag_id);
+
+-- +goose Down
+DROP TABLE article_tags;
+DROP TABLE tags;
+DROP TABLE articles;</code></pre>
+<p>The join table has no <code>id</code> of its own. Its primary key is the pair <code>(article_id, tag_id)</code>, which does two jobs: it identifies the row, and it stops the same tag being attached to the same article twice. The primary key index starts with <code>article_id</code>, so lookups by article are covered; the extra index on <code>tag_id</code> covers lookups from the tag side, such as "articles with this tag".</p>
+<p><code>ON DELETE CASCADE</code> says what happens to a join row when the article or tag it points at is deleted: the join row is deleted too. A pairing means nothing without both ends. Apply the migration and check the table:</p>
+<pre><code class="language-sh">goose -dir db/migrate postgres &quot;postgres://postgres:postgres@127.0.0.1:55441/blog?sslmode=disable&quot; up
+psql &quot;postgres://postgres:postgres@127.0.0.1:55441/blog?sslmode=disable&quot; -c &#x27;\d article_tags&#x27;</code></pre>
+<pre><code>OK   20261230030048_create_articles_and_tags.sql (10.89ms)
+goose: successfully migrated database to version: 20261230030048</code></pre>
+<pre><code>             Table &quot;public.article_tags&quot;
+   Column   |  Type  | Collation | Nullable | Default 
+------------+--------+-----------+----------+---------
+ article_id | bigint |           | not null | 
+ tag_id     | bigint |           | not null | 
+Indexes:
+    &quot;article_tags_pkey&quot; PRIMARY KEY, btree (article_id, tag_id)
+    &quot;article_tags_tag_id_idx&quot; btree (tag_id)
+Foreign-key constraints:
+    &quot;article_tags_article_id_fkey&quot; FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+    &quot;article_tags_tag_id_fkey&quot; FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE</code></pre>
+<p>Point sqlc at the migrations and a queries folder, and save <code>sqlc.yaml</code>:</p>
+<pre><code class="language-yaml">version: &quot;2&quot;
+sql:
+  - engine: &quot;postgresql&quot;
+    schema: &quot;db/migrate&quot;
+    queries: &quot;db/queries&quot;
+    gen:
+      go:
+        package: &quot;db&quot;
+        out: &quot;db&quot;
+        sql_package: &quot;pgx/v5&quot;</code></pre>
+<p>Save the queries in <code>db/queries/blog.sql</code>. These are the ones for the join table; the filter and count queries come in the next sections.</p>
+<pre><code class="language-sql">-- name: CreateArticle :one
+INSERT INTO articles (title, published) VALUES ($1, $2) RETURNING *;
+
+-- name: CreateTag :one
+INSERT INTO tags (name) VALUES ($1) RETURNING *;
+
+-- name: GetArticleForUpdate :one
+SELECT * FROM articles WHERE id = $1 FOR UPDATE;
+
+-- name: DeleteArticleTags :exec
+DELETE FROM article_tags WHERE article_id = $1;
+
+-- name: AddArticleTag :exec
+INSERT INTO article_tags (article_id, tag_id) VALUES ($1, $2);
+
+-- name: ListTagsForArticle :many
+SELECT tags.* FROM tags
+JOIN article_tags ON article_tags.tag_id = tags.id
+WHERE article_tags.article_id = $1
+ORDER BY tags.name;</code></pre>
+<p><code>ListTagsForArticle</code> reads the relationship in one direction: start from <code>tags</code>, join each tag to its rows in <code>article_tags</code>, and keep the ones for this article. Run <code>sqlc generate</code>, which prints nothing when it succeeds, then <code>go mod tidy</code> to add pgx.</p>
+
+<h3>Setting an article's tags in one transaction</h3>
+<p>An editor picks an article's tags as a set: tick "go" and "postgres", untick "sqlc", save. So the code takes the whole set at once and makes the article's tags exactly that set. It does it in one transaction: delete the article's rows in <code>article_tags</code>, then insert the new ones. Halfway through, the article would briefly have no tags at all, so the two steps belong together, or not at all.</p>
+<pre><code class="language-go">// SetArticleTags makes an article&#x27;s tags exactly tagIDs, in one transaction:
+// if any tag doesn&#x27;t exist, nothing changes.
+func SetArticleTags(articleID int64, tagIDs []int64) error {
+	ids := slices.Clone(tagIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	qtx := q.WithTx(tx)
+
+	if _, err := qtx.GetArticleForUpdate(ctx, articleID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf(&quot;article %d does not exist&quot;, articleID)
+		}
+		return err
+	}
+	if err := qtx.DeleteArticleTags(ctx, articleID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		err := qtx.AddArticleTag(ctx, db.AddArticleTagParams{ArticleID: articleID, TagID: id})
+		var pgErr *pgconn.PgError
+		if errors.As(err, &amp;pgErr) &amp;&amp; pgErr.Code == &quot;23503&quot; {
+			return fmt.Errorf(&quot;tag %d does not exist&quot;, id)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}</code></pre>
+<p>Three details are worth a closer look:</p>
+<ul>
+  <li><strong>Duplicates are removed first.</strong> <code>slices.Sort</code> puts equal ids side by side, and <code>slices.Compact</code> keeps one of each run. Without it, sending "go" twice would hit the primary key and fail the whole set. The input is cloned first, so the caller's slice is left as it was.</li>
+  <li><strong>The article's row is locked</strong> with <code>GetArticleForUpdate</code>, which reads it with <code>FOR UPDATE</code>. Two editors saving the same article's tags at once now take turns, instead of both deleting and both inserting.</li>
+  <li><strong>A missing tag is reported, and nothing changes.</strong> If a tag id doesn't exist, the insert fails with Postgres error <code>23503</code>, a foreign key violation. <code>errors.As</code> finds the <code>*pgconn.PgError</code> so its <code>Code</code> can be read. The function returns without committing, and the deferred <code>Rollback</code> undoes the delete as well as the failed insert.</li>
+</ul>
+<p>The program seeds five tags (<code>go</code>, <code>postgres</code>, <code>sqlc</code>, <code>drafts</code> and <code>news</code>) and five articles: "Hello, Go" tagged <code>go</code>; "Joins in Postgres" tagged <code>postgres</code> and <code>sqlc</code>; "Typed queries with sqlc" tagged <code>go</code> and <code>sqlc</code>; "Many-to-many notes" tagged <code>postgres</code>; and an unpublished draft tagged <code>drafts</code>. Then it changes the tags of "Hello, Go":</p>
+<pre><code>== set tags in one transaction ==
+Hello, Go tags: [go]
+after [go postgres go]: [go postgres]
+after [postgres]: [postgres]
+after [news 999]: tag 999 does not exist
+tags kept: [postgres]
+duplicate pair: ERROR: duplicate key value violates unique constraint &quot;article_tags_pkey&quot; (SQLSTATE 23505)</code></pre>
+<p>Sending <code>go</code> twice stored it once. Shrinking the set to <code>postgres</code> removed <code>go</code>. Sending <code>news</code> together with a tag id that doesn't exist failed, and the article kept <code>postgres</code>: the transaction rolled back. The last line inserts the same pair directly, and the composite primary key refuses it.</p>
+
+<h2>Optional filters with a sqlc dynamic query</h2>
+<p>Readers browse by tag with a query parameter, such as <code>/articles?tag=sqlc</code>. Without the parameter, they see every published article. That's one query with an optional filter, a sqlc dynamic query, and the filter has to look through the join table:</p>
+<pre><code class="language-sql">-- name: ListArticles :many
+SELECT * FROM articles
+WHERE published
+  AND (sqlc.narg(tag)::text IS NULL OR EXISTS (
+        SELECT 1 FROM article_tags
+        JOIN tags ON tags.id = article_tags.tag_id
+        WHERE article_tags.article_id = articles.id
+          AND tags.name = sqlc.narg(tag)))
+ORDER BY id DESC
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountArticles :one
+SELECT count(*) FROM articles
+WHERE published
+  AND (sqlc.narg(tag)::text IS NULL OR EXISTS (
+        SELECT 1 FROM article_tags
+        JOIN tags ON tags.id = article_tags.tag_id
+        WHERE article_tags.article_id = articles.id
+          AND tags.name = sqlc.narg(tag)));</code></pre>
+<ul>
+  <li><strong><code>sqlc.narg</code></strong> is <code>sqlc.arg</code> for a parameter that may be <code>NULL</code>; the <code>n</code> is for "nullable". When the reader gives no tag, the parameter is <code>NULL</code>, the first half of the <code>OR</code> is true for every row, and the filter disappears. When they give one, only articles with that tag match.</li>
+  <li><strong><code>EXISTS (...)</code></strong> asks "is there at least one join row linking this article to a tag with this name?" A <code>JOIN</code> produces one row per match, so an article could appear more than once if the join were looser. <code>EXISTS</code> only answers yes or no for each article, so each article appears once. When you want to filter by a relationship, rather than show it, <code>EXISTS</code> is usually the right tool.</li>
+</ul>
+<p>The count query repeats the same <code>WHERE</code>, so a total matches the list it counts. In Go, sqlc generates the nullable text parameter as <code>pgtype.Text</code>. A zero <code>pgtype.Text</code> has <code>Valid</code> false, which is sent as <code>NULL</code>:</p>
+<pre><code class="language-go">func text(s string) pgtype.Text {
+	if s == &quot;&quot; {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: s, Valid: true}
+}</code></pre>
+<pre><code>== optional tag filter ==
+tag=&quot;&quot; limit=10 offset=0 -&gt; [&quot;Many-to-many notes&quot; &quot;Typed queries with sqlc&quot; &quot;Joins in Postgres&quot; &quot;Hello, Go&quot;] (total 4)
+tag=&quot;sqlc&quot; limit=10 offset=0 -&gt; [&quot;Typed queries with sqlc&quot; &quot;Joins in Postgres&quot;] (total 2)
+tag=&quot;drafts&quot; limit=10 offset=0 -&gt; [] (total 0)
+tag=&quot;nope&quot; limit=10 offset=0 -&gt; [] (total 0)</code></pre>
+<p>With no tag, the four published articles are listed, newest first. With <code>sqlc</code>, only the two articles with that tag. The draft's tag and a tag that doesn't exist both list nothing, which is the honest answer to "published articles with that tag".</p>
+
+<h2>Count tags with a <code>LEFT JOIN</code></h2>
+<p>A tag list is more useful with a count beside each name: "postgres (3)", "sqlc (2)". The count should include only published articles, and every tag should appear, even one with no published articles. That needs all three tables:</p>
+<pre><code class="language-sql">-- name: ListTagCounts :many
+SELECT tags.id, tags.name, count(articles.id) AS article_count
+FROM tags
+LEFT JOIN article_tags ON article_tags.tag_id = tags.id
+LEFT JOIN articles
+  ON articles.id = article_tags.article_id AND articles.published
+GROUP BY tags.id
+ORDER BY tags.name;</code></pre>
+<ul>
+  <li><strong><code>LEFT JOIN</code></strong> keeps every row from the table on its left, even when nothing on the right matches. A plain <code>JOIN</code>, as in <code>ListTagsForArticle</code>, drops a tag with no articles, which is right there. Here, a tag nobody has used yet should still be listed, with a count of zero; for it, the columns from the other tables are simply <code>NULL</code>. Both joins are <code>LEFT</code>, so a tag survives having no articles, and a join row survives pointing at a draft.</li>
+  <li><strong><code>GROUP BY tags.id</code></strong> turns many rows, one per article on each tag, into one row per tag. <code>count(articles.id)</code> counts the articles in each group, and it counts only values that aren't <code>NULL</code>, so an empty tag counts zero rather than one. <code>count(*)</code> would count the empty row too.</li>
+  <li><strong>The published check sits in <code>ON</code>, not in a <code>WHERE</code>.</strong> In <code>ON</code>, the condition decides which articles join; every tag stays, and drafts simply don't count. A <code>WHERE articles.published</code> would run after the joins, on the joined rows. A tag whose only article is a draft has one joined row, and that row is unpublished, so the <code>WHERE</code> throws it away and the tag vanishes from the list instead of showing zero. A tag with no articles at all has <code>NULL</code> in <code>articles.published</code>, which isn't true either, so it vanishes too.</li>
+</ul>
+<p>To see the difference, the program also runs the same query with the check moved to <code>WHERE</code>:</p>
+<pre><code class="language-sql">SELECT tags.id, tags.name, count(articles.id) AS article_count
+FROM tags
+LEFT JOIN article_tags ON article_tags.tag_id = tags.id
+LEFT JOIN articles ON articles.id = article_tags.article_id
+WHERE articles.published
+GROUP BY tags.id
+ORDER BY tags.name;</code></pre>
+<pre><code>== tag counts ==
+drafts: 0
+go: 1
+news: 0
+postgres: 3
+sqlc: 2
+== same counts with the published check in WHERE ==
+go: 1
+postgres: 3
+sqlc: 2</code></pre>
+<p>With the check in <code>ON</code>, all five tags are listed: <code>drafts</code> has only a draft and <code>news</code> has no articles, and both show 0. With the check in <code>WHERE</code>, both disappear. The result isn't a whole table row, so sqlc generates a <code>ListTagCountsRow</code> struct with <code>ID</code>, <code>Name</code> and an <code>ArticleCount int64</code>.</p>
+<p>Keeping unpublished rows out of public queries is close to keeping archived rows out, which the <a href="/guides/postgres-soft-delete-sqlc.html">Postgres soft delete guide</a> covers with <code>archived_at</code>.</p>
+
+<h2>Pagination with a page-size ceiling</h2>
+<p>The article list takes <code>LIMIT</code> and <code>OFFSET</code>, as the queries above show, so a page is "skip the first N, give me the next M". Offset paging is simple and can say "page 3", which suits a small blog. The <code>ORDER BY id DESC</code> gives every row a fixed place, so an article doesn't appear on two pages or none.</p>
+<p>The page size needs a ceiling. Without one, anyone could ask for <code>per_page=1000000</code> and make the database return every article at once:</p>
+<pre><code class="language-go">const (
+	defaultPerPage = 10
+	maxPerPage     = 50
+)
+
+// perPage reads per_page from the query string, with a default and a ceiling.
+func perPage(raw string) (int, error) {
+	if raw == &quot;&quot; {
+		return defaultPerPage, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n &lt; 1 {
+		return 0, errors.New(&quot;per_page must be a whole number from 1&quot;)
+	}
+	if n &gt; maxPerPage {
+		return 0, fmt.Errorf(&quot;per_page must be at most %d&quot;, maxPerPage)
+	}
+	return n, nil
+}</code></pre>
+<pre><code>== pages of 2 ==
+per_page=&quot;&quot; -&gt; 10
+per_page=&quot;2&quot; -&gt; 2
+per_page=&quot;1000&quot; -&gt; per_page must be at most 50
+per_page=&quot;zero&quot; -&gt; per_page must be a whole number from 1
+tag=&quot;&quot; limit=2 offset=0 -&gt; [&quot;Many-to-many notes&quot; &quot;Typed queries with sqlc&quot;] (total 4)
+tag=&quot;&quot; limit=2 offset=2 -&gt; [&quot;Joins in Postgres&quot; &quot;Hello, Go&quot;] (total 4)
+tag=&quot;&quot; limit=2 offset=4 -&gt; [] (total 4)</code></pre>
+<p>A page past the end isn't an error: it's an empty list, with the real total, so a client can tell it went too far. For setting up paging queries with sqlc from the start, see <a href="/guides/sqlc-goose-golang.html">sqlc and goose in Go</a>, which pages and filters a <code>notes</code> table.</p>
+
+<h2>Run it</h2>
+<p>Save the program as <code>main.go</code>. It connects to the database, seeds the tags and articles above, and runs each step:</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;slices&quot;
+	&quot;strconv&quot;
+
+	&quot;github.com/jackc/pgx/v5&quot;
+	&quot;github.com/jackc/pgx/v5/pgconn&quot;
+	&quot;github.com/jackc/pgx/v5/pgtype&quot;
+
+	&quot;blog/db&quot;
+)
+
+const dsn = &quot;postgres://postgres:postgres@127.0.0.1:55441/blog?sslmode=disable&quot;
+
+var (
+	ctx  = context.Background()
+	conn *pgx.Conn
+	q    *db.Queries
+)
+
+func check(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+func tagNames(articleID int64) []string {
+	tags, err := q.ListTagsForArticle(ctx, articleID)
+	check(err)
+	names := []string{}
+	for _, t := range tags {
+		names = append(names, t.Name)
+	}
+	return names
+}
+
+// SetArticleTags makes an article&#x27;s tags exactly tagIDs, in one transaction:
+// if any tag doesn&#x27;t exist, nothing changes.
+func SetArticleTags(articleID int64, tagIDs []int64) error {
+	ids := slices.Clone(tagIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	qtx := q.WithTx(tx)
+
+	if _, err := qtx.GetArticleForUpdate(ctx, articleID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf(&quot;article %d does not exist&quot;, articleID)
+		}
+		return err
+	}
+	if err := qtx.DeleteArticleTags(ctx, articleID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		err := qtx.AddArticleTag(ctx, db.AddArticleTagParams{ArticleID: articleID, TagID: id})
+		var pgErr *pgconn.PgError
+		if errors.As(err, &amp;pgErr) &amp;&amp; pgErr.Code == &quot;23503&quot; {
+			return fmt.Errorf(&quot;tag %d does not exist&quot;, id)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func text(s string) pgtype.Text {
+	if s == &quot;&quot; {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: s, Valid: true}
+}
+
+func list(tag string, limit, offset int32) {
+	rows, err := q.ListArticles(ctx, db.ListArticlesParams{Tag: text(tag), RowLimit: limit, RowOffset: offset})
+	check(err)
+	total, err := q.CountArticles(ctx, text(tag))
+	check(err)
+	titles := []string{}
+	for _, a := range rows {
+		titles = append(titles, a.Title)
+	}
+	fmt.Printf(&quot;tag=%q limit=%d offset=%d -&gt; %q (total %d)\n&quot;, tag, limit, offset, titles, total)
+}
+
+const (
+	defaultPerPage = 10
+	maxPerPage     = 50
+)
+
+// perPage reads per_page from the query string, with a default and a ceiling.
+func perPage(raw string) (int, error) {
+	if raw == &quot;&quot; {
+		return defaultPerPage, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n &lt; 1 {
+		return 0, errors.New(&quot;per_page must be a whole number from 1&quot;)
+	}
+	if n &gt; maxPerPage {
+		return 0, fmt.Errorf(&quot;per_page must be at most %d&quot;, maxPerPage)
+	}
+	return n, nil
+}
+
+func main() {
+	var err error
+	conn, err = pgx.Connect(ctx, dsn)
+	check(err)
+	defer conn.Close(ctx)
+	q = db.New(conn)
+
+	tag := map[string]int64{}
+	for _, name := range []string{&quot;go&quot;, &quot;postgres&quot;, &quot;sqlc&quot;, &quot;drafts&quot;, &quot;news&quot;} {
+		t, err := q.CreateTag(ctx, name)
+		check(err)
+		tag[name] = t.ID
+	}
+	article := func(title string, published bool, tags ...string) int64 {
+		a, err := q.CreateArticle(ctx, db.CreateArticleParams{Title: title, Published: published})
+		check(err)
+		ids := []int64{}
+		for _, name := range tags {
+			ids = append(ids, tag[name])
+		}
+		check(SetArticleTags(a.ID, ids))
+		return a.ID
+	}
+	hello := article(&quot;Hello, Go&quot;, true, &quot;go&quot;)
+	article(&quot;Joins in Postgres&quot;, true, &quot;postgres&quot;, &quot;sqlc&quot;)
+	article(&quot;Typed queries with sqlc&quot;, true, &quot;go&quot;, &quot;sqlc&quot;)
+	article(&quot;Many-to-many notes&quot;, true, &quot;postgres&quot;)
+	article(&quot;Unfinished draft&quot;, false, &quot;drafts&quot;)
+
+	fmt.Println(&quot;== set tags in one transaction ==&quot;)
+	fmt.Println(&quot;Hello, Go tags:&quot;, tagNames(hello))
+	check(SetArticleTags(hello, []int64{tag[&quot;go&quot;], tag[&quot;postgres&quot;], tag[&quot;go&quot;]}))
+	fmt.Println(&quot;after [go postgres go]:&quot;, tagNames(hello))
+	check(SetArticleTags(hello, []int64{tag[&quot;postgres&quot;]}))
+	fmt.Println(&quot;after [postgres]:&quot;, tagNames(hello))
+	err = SetArticleTags(hello, []int64{tag[&quot;news&quot;], 999})
+	fmt.Println(&quot;after [news 999]:&quot;, err)
+	fmt.Println(&quot;tags kept:&quot;, tagNames(hello))
+	_, err = conn.Exec(ctx, &quot;INSERT INTO article_tags (article_id, tag_id) VALUES ($1, $2)&quot;, hello, tag[&quot;postgres&quot;])
+	fmt.Println(&quot;duplicate pair:&quot;, err)
+
+	fmt.Println(&quot;== optional tag filter ==&quot;)
+	list(&quot;&quot;, 10, 0)
+	list(&quot;sqlc&quot;, 10, 0)
+	list(&quot;drafts&quot;, 10, 0)
+	list(&quot;nope&quot;, 10, 0)
+
+	fmt.Println(&quot;== tag counts ==&quot;)
+	counts, err := q.ListTagCounts(ctx)
+	check(err)
+	for _, c := range counts {
+		fmt.Printf(&quot;%s: %d\n&quot;, c.Name, c.ArticleCount)
+	}
+	fmt.Println(&quot;== same counts with the published check in WHERE ==&quot;)
+	wrong, err := q.ListTagCountsWhere(ctx)
+	check(err)
+	for _, c := range wrong {
+		fmt.Printf(&quot;%s: %d\n&quot;, c.Name, c.ArticleCount)
+	}
+
+	fmt.Println(&quot;== pages of 2 ==&quot;)
+	for _, raw := range []string{&quot;&quot;, &quot;2&quot;, &quot;1000&quot;, &quot;zero&quot;} {
+		n, err := perPage(raw)
+		if err != nil {
+			fmt.Printf(&quot;per_page=%q -&gt; %v\n&quot;, raw, err)
+			continue
+		}
+		fmt.Printf(&quot;per_page=%q -&gt; %d\n&quot;, raw, n)
+	}
+	list(&quot;&quot;, 2, 0)
+	list(&quot;&quot;, 2, 2)
+	list(&quot;&quot;, 2, 4)
+}</code></pre>
+<pre><code class="language-sh">go run .</code></pre>
+<pre><code>== set tags in one transaction ==
+Hello, Go tags: [go]
+after [go postgres go]: [go postgres]
+after [postgres]: [postgres]
+after [news 999]: tag 999 does not exist
+tags kept: [postgres]
+duplicate pair: ERROR: duplicate key value violates unique constraint &quot;article_tags_pkey&quot; (SQLSTATE 23505)
+== optional tag filter ==
+tag=&quot;&quot; limit=10 offset=0 -&gt; [&quot;Many-to-many notes&quot; &quot;Typed queries with sqlc&quot; &quot;Joins in Postgres&quot; &quot;Hello, Go&quot;] (total 4)
+tag=&quot;sqlc&quot; limit=10 offset=0 -&gt; [&quot;Typed queries with sqlc&quot; &quot;Joins in Postgres&quot;] (total 2)
+tag=&quot;drafts&quot; limit=10 offset=0 -&gt; [] (total 0)
+tag=&quot;nope&quot; limit=10 offset=0 -&gt; [] (total 0)
+== tag counts ==
+drafts: 0
+go: 1
+news: 0
+postgres: 3
+sqlc: 2
+== same counts with the published check in WHERE ==
+go: 1
+postgres: 3
+sqlc: 2
+== pages of 2 ==
+per_page=&quot;&quot; -&gt; 10
+per_page=&quot;2&quot; -&gt; 2
+per_page=&quot;1000&quot; -&gt; per_page must be at most 50
+per_page=&quot;zero&quot; -&gt; per_page must be a whole number from 1
+tag=&quot;&quot; limit=2 offset=0 -&gt; [&quot;Many-to-many notes&quot; &quot;Typed queries with sqlc&quot;] (total 4)
+tag=&quot;&quot; limit=2 offset=2 -&gt; [&quot;Joins in Postgres&quot; &quot;Hello, Go&quot;] (total 4)
+tag=&quot;&quot; limit=2 offset=4 -&gt; [] (total 4)</code></pre>
+
+<h2>FAQ</h2>
+<h3>How do you model a many-to-many relationship in Postgres?</h3>
+<p>Add a third table, a join table, with one row for each pairing. For articles and tags, article_tags holds article_id and tag_id, both foreign keys, and the pair is the primary key, so the same tag can&#x27;t be attached to an article twice.</p>
+<h3>How do you write a sqlc dynamic query with an optional filter?</h3>
+<p>Use sqlc.narg for the optional parameter and test it for NULL: (sqlc.narg(tag)::text IS NULL OR EXISTS (...)). When no tag is given the parameter is NULL and the filter matches every row; when a tag is given, only articles with that tag match. sqlc generates the parameter as pgtype.Text.</p>
+<h3>Why does a LEFT JOIN count use count(articles.id) instead of count(*)?</h3>
+<p>count(*) counts rows, so a tag with no articles would count 1, because the LEFT JOIN still produces one row for it with NULLs on the right. count(articles.id) skips NULLs, so that tag counts 0.</p>
+<h3>Why put the published check in ON instead of WHERE with a LEFT JOIN?</h3>
+<p>In ON, the check decides which articles join, and every tag stays in the result. A WHERE articles.published runs after the join and drops rows whose article side is NULL or unpublished, so tags with no published articles disappear from the list instead of showing 0.</p>
+
+<section class="sample-cta">
+<h2>What you built</h2>
+<p>A blog data layer with <code>articles</code>, <code>tags</code> and an <code>article_tags</code> join table, created by a goose migration and queried from Go through sqlc. An article's tags are replaced in one transaction, published articles can be filtered by an optional tag, every tag is listed with its count of published articles, and the list is paged with a ceiling on the page size.</p>
+<p>Putting this behind HTTP routes? The <a href="/guides/go-rest-api-postgres.html">REST API with Go and Postgres guide</a> builds one. Browse <a href="/guides/">all Go guides</a>.</p>
+<p>Many-to-many relationships with a join table, optional filters and <code>LEFT JOIN</code> counts are covered in Chapter 13, Organize the Catalog, of the <a href="/book.html">Bogie book</a>.</p>
+<p>New to Go? Start with <a href="/go-with-ai/">Go with AI</a>.</p>
+</section>
+</article>
+<!-- @guide-end -->
+
+<!-- @footer -->
+
+</body>
+</html>
