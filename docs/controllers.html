@@ -39,6 +39,8 @@
 <p class="guide-eyebrow">{{SECTION}}</p>
 <h1>Resources, controllers and routing</h1>
 
+<p>For the same handlers written by hand outside Bogie, see the <a href="/guides/go-rest-api-postgres.html">Golang REST API with Postgres guide</a>.</p>
+
 <h2>A whole resource</h2>
 <pre><code>bogie g scaffold post title:string body:text</code></pre>
 <p>This writes the model (everything <a href="models.html">Models and migrations</a> covers), the wire shapes in <code>app/views/posts.go</code>, and <code>app/controllers/posts_controller.go</code> with five real handlers over the store, registered. There is no HTML and no service layer.</p>
